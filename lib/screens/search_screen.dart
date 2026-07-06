@@ -23,8 +23,7 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   final _seasonService = SeasonService();
   final _keywordController = TextEditingController();
-  final _homeOtherController = TextEditingController();
-  final _awayOtherController = TextEditingController();
+  final _otherTeamController = TextEditingController();
 
   // フィルター条件
   String? _selectedSeasonKey;
@@ -46,8 +45,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void dispose() {
     _keywordController.dispose();
-    _homeOtherController.dispose();
-    _awayOtherController.dispose();
+    _otherTeamController.dispose();
     super.dispose();
   }
 
@@ -100,23 +98,21 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     // HOMEチームフィルター
-    if (_selectedHomeTeam != null) {
-      if (_selectedHomeTeam == 'その他') {
-        if (teamInfoByName.containsKey(match.homeTeam)) return false;
-        final q = _homeOtherController.text.trim();
-        if (q.isNotEmpty && !match.homeTeam.toLowerCase().contains(q.toLowerCase())) return false;
-      } else if (match.homeTeam != _selectedHomeTeam) {
-        return false;
-      }
+    if (_selectedHomeTeam != null && match.homeTeam != _selectedHomeTeam) {
+      return false;
     }
 
     // 対戦相手フィルター
-    if (_selectedAwayTeam != null) {
-      if (_selectedAwayTeam == 'その他') {
-        if (teamInfoByName.containsKey(match.awayTeam)) return false;
-        final q = _awayOtherController.text.trim();
-        if (q.isNotEmpty && !match.awayTeam.toLowerCase().contains(q.toLowerCase())) return false;
-      } else if (match.awayTeam != _selectedAwayTeam) {
+    if (_selectedAwayTeam != null && match.awayTeam != _selectedAwayTeam) {
+      return false;
+    }
+
+    // その他チームフィルター（HOME・アウェイ両方を対象）
+    final otherQuery = _otherTeamController.text.trim();
+    if (otherQuery.isNotEmpty) {
+      final q = otherQuery.toLowerCase();
+      if (!match.homeTeam.toLowerCase().contains(q) &&
+          !match.awayTeam.toLowerCase().contains(q)) {
         return false;
       }
     }
@@ -137,37 +133,27 @@ class _SearchScreenState extends State<SearchScreen> {
   /// 利用可能なHOMEチームリストを取得
   List<String> _getAvailableHomeTeams() {
     final teams = <String>{};
-    bool hasOther = false;
     for (final season in _seasonService.getAllSeasons()) {
       for (final match in season.matches) {
         if (teamInfoByName.containsKey(match.homeTeam)) {
           teams.add(match.homeTeam);
-        } else if (match.homeTeam.isNotEmpty) {
-          hasOther = true;
         }
       }
     }
-    final sorted = teams.toList()..sort();
-    if (hasOther) sorted.add('その他');
-    return sorted;
+    return teams.toList()..sort();
   }
 
   /// 利用可能な対戦相手リストを取得
   List<String> _getAvailableAwayTeams() {
     final teams = <String>{};
-    bool hasOther = false;
     for (final season in _seasonService.getAllSeasons()) {
       for (final match in season.matches) {
         if (teamInfoByName.containsKey(match.awayTeam)) {
           teams.add(match.awayTeam);
-        } else if (match.awayTeam.isNotEmpty) {
-          hasOther = true;
         }
       }
     }
-    final sorted = teams.toList()..sort();
-    if (hasOther) sorted.add('その他');
-    return sorted;
+    return teams.toList()..sort();
   }
 
   /// 試合結果を日本語テキストに変換
@@ -232,18 +218,17 @@ class _SearchScreenState extends State<SearchScreen> {
 
     // HOMEチーム
     if (_selectedHomeTeam != null) {
-      final q = _selectedHomeTeam == 'その他' && _homeOtherController.text.trim().isNotEmpty
-          ? 'その他(${_homeOtherController.text.trim()})'
-          : _selectedHomeTeam!;
-      conditions.add('HOME: $q');
+      conditions.add('HOME: $_selectedHomeTeam');
     }
 
     // 対戦相手
     if (_selectedAwayTeam != null) {
-      final q = _selectedAwayTeam == 'その他' && _awayOtherController.text.trim().isNotEmpty
-          ? 'その他(${_awayOtherController.text.trim()})'
-          : _selectedAwayTeam!;
-      conditions.add('vs $q');
+      conditions.add('vs $_selectedAwayTeam');
+    }
+
+    // その他チーム
+    if (_otherTeamController.text.trim().isNotEmpty) {
+      conditions.add('その他チーム: ${_otherTeamController.text.trim()}');
     }
 
     // 勝敗
@@ -436,24 +421,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         onChanged: (value) {
                           setState(() {
                             _selectedHomeTeam = value;
-                            if (value != 'その他') _homeOtherController.clear();
                           });
                         },
                       ),
-                      if (_selectedHomeTeam == 'その他') ...[
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _homeOtherController,
-                          decoration: const InputDecoration(
-                            labelText: 'HOMEチーム名（部分一致）',
-                            hintText: 'チーム名の一部を入力',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.search),
-                          ),
-                          onSubmitted: (_) => _performSearch(),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ],
                       const SizedBox(height: 12),
 
                       // アウェイチームフィルター
@@ -476,24 +446,23 @@ class _SearchScreenState extends State<SearchScreen> {
                         onChanged: (value) {
                           setState(() {
                             _selectedAwayTeam = value;
-                            if (value != 'その他') _awayOtherController.clear();
                           });
                         },
                       ),
-                      if (_selectedAwayTeam == 'その他') ...[
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _awayOtherController,
-                          decoration: const InputDecoration(
-                            labelText: 'アウェイチーム名（部分一致）',
-                            hintText: 'チーム名の一部を入力',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.search),
-                          ),
-                          onSubmitted: (_) => _performSearch(),
-                          onChanged: (_) => setState(() {}),
+                      const SizedBox(height: 12),
+
+                      // その他チームフィルター（HOME・アウェイ両方を対象に部分一致検索）
+                      TextField(
+                        controller: _otherTeamController,
+                        decoration: const InputDecoration(
+                          labelText: 'その他チーム',
+                          hintText: 'HOME・アウェイ両方を部分一致で検索',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.search),
                         ),
-                      ],
+                        onSubmitted: (_) => _performSearch(),
+                        onChanged: (_) => setState(() {}),
+                      ),
                       const SizedBox(height: 12),
 
                       // 勝敗フィルター
