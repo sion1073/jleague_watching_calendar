@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../models/season.dart';
 import '../models/match_result.dart';
 import '../services/season_service.dart';
 import '../constants/team_constants.dart';
 import '../widgets/app_layout.dart';
+import '../widgets/match_card_headline.dart';
 import 'season_detail_screen.dart';
 import 'league_list_screen.dart';
 import 'home_screen.dart';
@@ -590,7 +590,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
   /// 検索結果アイテムを構築
   Widget _buildSearchResultItem(_SearchResultItem result, int resultIndex) {
-    final dateFormat = DateFormat('yyyy/MM/dd');
     final isExpanded = _expandedSearchIndices.contains(resultIndex);
 
     return Card(
@@ -613,29 +612,22 @@ class _SearchScreenState extends State<SearchScreen> {
               },
               child: Row(
                 children: [
+                  // 観戦タイプアイコン
+                  Icon(
+                    result.match.viewingType == ViewingType.stadium
+                        ? Icons.stadium
+                        : Icons.tv,
+                    size: 16,
+                    color: result.match.viewingType == ViewingType.stadium
+                        ? Colors.blue
+                        : Colors.purple,
+                  ),
+                  const SizedBox(width: 8),
+                  // 対戦カード＋開催日時＋シーズン名（3行・中央揃え）
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 試合情報（日付、チーム名）
-                        Text(
-                          '${dateFormat.format(result.match.matchDate)} ${result.match.homeTeam} vs ${result.match.awayTeam}',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        // シーズン名
-                        Text(
-                          'シーズン: ${result.season.name}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                      ],
+                    child: MatchCardHeadline(
+                      match: result.match,
+                      seasonName: result.season.name,
                     ),
                   ),
                   const SizedBox(width: 8),

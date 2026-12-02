@@ -58,6 +58,10 @@ class MatchResult extends HiveObject {
   @HiveField(8)
   MatchHighlight? highlight;
 
+  /// キックオフ時刻（"HH:mm" 形式、未入力の場合はnull）
+  @HiveField(9)
+  String? kickoffTime;
+
   MatchResult({
     required this.matchDate,
     required this.homeTeam,
@@ -68,6 +72,7 @@ class MatchResult extends HiveObject {
     List<GoalScorer>? goalScorers,
     this.memo = '',
     this.highlight,
+    this.kickoffTime,
   }) : goalScorers = goalScorers ?? [];
 
   /// 勝敗を取得
@@ -103,6 +108,7 @@ class MatchResult extends HiveObject {
       highlight: json['highlight'] != null
           ? MatchHighlight.fromJson(json['highlight'] as Map<String, dynamic>)
           : null,
+      kickoffTime: _normalizeKickoffTime(json['kickoffTime'] as String?),
     );
   }
 
@@ -118,7 +124,19 @@ class MatchResult extends HiveObject {
       'goalScorers': goalScorers.map((e) => e.toJson()).toList(),
       'memo': memo,
       'highlight': highlight?.toJson(),
+      'kickoffTime': kickoffTime,
     };
+  }
+
+  /// キックオフ時刻文字列を "HH:mm" 形式に正規化（不正値・空文字はnull）
+  static String? _normalizeKickoffTime(String? value) {
+    if (value == null) return null;
+    final match = RegExp(r'^\s*(\d{1,2}):(\d{2})').firstMatch(value);
+    if (match == null) return null;
+    final hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    if (hour > 23 || minute > 59) return null;
+    return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
   }
 
   /// 勝敗文字列をインデックスに変換

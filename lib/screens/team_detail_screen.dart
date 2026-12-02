@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:intl/intl.dart';
 import 'dart:html' as html;
 import 'dart:ui_web' as ui;
 import '../services/season_service.dart';
@@ -11,6 +10,7 @@ import '../widgets/match_list_statistics_widget.dart';
 import '../widgets/app_drawer.dart';
 import 'match_form_screen.dart';
 import 'season_form_screen.dart';
+import '../widgets/match_card_headline.dart';
 
 /// HOMEチーム詳細画面
 ///
@@ -332,7 +332,6 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
   Widget _buildMatchCard(_MatchWithSeason matchWithSeason, int matchIndex) {
     final season = matchWithSeason.season;
     final match = matchWithSeason.match;
-    final dateFormatter = DateFormat('yyyy/MM/dd');
     final isExpanded = _expandedMatchIndices.contains(matchIndex);
 
     return Card(
@@ -369,21 +368,12 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
                               : Colors.purple,
                         ),
                         const SizedBox(width: 8),
-                        // 日付（固定幅で改行防止）
-                        SizedBox(
-                          width: 88,
-                          child: Text(
-                            dateFormatter.format(match.matchDate),
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                            maxLines: 1,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        // 対戦相手
+                        // 対戦カード＋開催日時（2行・中央揃え）
                         Expanded(
-                          child: Text(
-                            'vs ${match.awayTeam}',
-                            style: const TextStyle(fontSize: 14),
+                          child: MatchCardHeadline(
+                            match: match,
+                            showHomeTeam: false,
+                            seasonName: season.name,
                           ),
                         ),
                         const SizedBox(width: 8),
