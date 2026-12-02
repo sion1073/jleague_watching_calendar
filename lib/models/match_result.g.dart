@@ -26,13 +26,14 @@ class MatchResultAdapter extends TypeAdapter<MatchResult> {
       goalScorers: (fields[5] as List?)?.cast<GoalScorer>(),
       memo: fields[6] as String,
       highlight: fields[8] as MatchHighlight?,
+      kickoffTime: fields[9] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, MatchResult obj) {
     writer
-      ..writeByte(9)
+      ..writeByte(10)
       ..writeByte(0)
       ..write(obj.matchDate)
       ..writeByte(1)
@@ -50,7 +51,9 @@ class MatchResultAdapter extends TypeAdapter<MatchResult> {
       ..writeByte(7)
       ..write(obj.viewingTypeIndex)
       ..writeByte(8)
-      ..write(obj.highlight);
+      ..write(obj.highlight)
+      ..writeByte(9)
+      ..write(obj.kickoffTime);
   }
 
   @override

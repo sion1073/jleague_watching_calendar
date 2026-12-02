@@ -34,6 +34,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
 
   // コントローラー
   late TextEditingController _dateController;
+  late TextEditingController _kickoffTimeController;
   late TextEditingController _homeScoreController;
   late TextEditingController _awayScoreController;
   late TextEditingController _awayTeamOtherController;
@@ -45,6 +46,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   // 状態
   late Season _selectedSeason;
   late DateTime _selectedDate;
+  TimeOfDay? _selectedKickoffTime; // 非必須
   late MatchOutcome _selectedOutcome;
   late ViewingType _selectedViewingType;
   late List<GoalScorer> _goalScorers;
@@ -77,6 +79,14 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
     final dateFormatter = DateFormat('yyyy/MM/dd');
     _dateController = TextEditingController(text: dateFormatter.format(_selectedDate));
 
+    // キックオフ時刻（"HH:mm" 形式で保存されている。未入力はnull）
+    _selectedKickoffTime = _parseKickoffTime(widget.match?.kickoffTime);
+    _kickoffTimeController = TextEditingController(
+      text: _selectedKickoffTime != null
+          ? _formatKickoffTime(_selectedKickoffTime!)
+          : '',
+    );
+
     // スコアを分解
     final scoreParts = _parseScore(widget.match?.score ?? '');
     _homeScoreController = TextEditingController(text: scoreParts[0]);
@@ -98,6 +108,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   @override
   void dispose() {
     _dateController.dispose();
+    _kickoffTimeController.dispose();
     _homeScoreController.dispose();
     _awayScoreController.dispose();
     _awayTeamOtherController.dispose();
@@ -186,6 +197,55 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
         _dateController.text = dateFormatter.format(picked);
       });
     }
+  }
+
+  /// "HH:mm" 形式の文字列をTimeOfDayに変換（不正値・空はnull）
+  TimeOfDay? _parseKickoffTime(String? value) {
+    if (value == null) return null;
+    final parts = value.split(':');
+    if (parts.length != 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  /// TimeOfDayを "HH:mm" 形式の文字列に変換
+  String _formatKickoffTime(TimeOfDay time) {
+    final hh = time.hour.toString().padLeft(2, '0');
+    final mm = time.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  /// キックオフ時刻ピッカーを表示
+  Future<void> _selectKickoffTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _selectedKickoffTime ?? const TimeOfDay(hour: 14, minute: 0),
+      builder: (context, child) {
+        // 24時間表記で表示
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        _selectedKickoffTime = picked;
+        _kickoffTimeController.text = _formatKickoffTime(picked);
+      });
+    }
+  }
+
+  /// キックオフ時刻をクリア
+  void _clearKickoffTime() {
+    setState(() {
+      _selectedKickoffTime = null;
+      _kickoffTimeController.clear();
+    });
   }
 
   /// 選択リーグに基づいて対戦相手チームリストを生成
@@ -391,6 +451,11 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
         );
       }
 
+      // キックオフ時刻（未入力はnull）
+      final kickoffTime = _selectedKickoffTime != null
+          ? _formatKickoffTime(_selectedKickoffTime!)
+          : null;
+
       if (_isEditMode) {
         // 編集モード: 既存の試合を更新
         widget.match!.matchDate = _selectedDate;
@@ -407,6 +472,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
         widget.match!.goalScorers.addAll(_goalScorers);
         widget.match!.memo = _memoController.text.trim();
         widget.match!.highlight = highlight;
+        widget.match!.kickoffTime = kickoffTime;
 
         // シーズンが変更された場合の処理
         if (_selectedSeason.key != widget.season.key) {
@@ -434,6 +500,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
           goalScorers: _goalScorers,
           memo: _memoController.text.trim(),
           highlight: highlight,
+          kickoffTime: kickoffTime,
         );
 
         _selectedSeason.addMatch(newMatch);
@@ -564,22 +631,48 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
             ),
             const SizedBox(height: 16),
 
-            // 試合日
-            TextFormField(
-              controller: _dateController,
-              decoration: const InputDecoration(
-                labelText: '試合日',
-                border: OutlineInputBorder(),
-                suffixIcon: Icon(Icons.calendar_today),
-              ),
-              readOnly: true,
-              onTap: _selectDate,
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return '試合日を選択してください';
-                }
-                return null;
-              },
+            // 試合日（画面半分）＋キックオフ時刻（任意）
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _dateController,
+                    decoration: const InputDecoration(
+                      labelText: '試合日',
+                      border: OutlineInputBorder(),
+                      suffixIcon: Icon(Icons.calendar_today),
+                    ),
+                    readOnly: true,
+                    onTap: _selectDate,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return '試合日を選択してください';
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: _kickoffTimeController,
+                    decoration: InputDecoration(
+                      labelText: 'キックオフ時刻（任意）',
+                      border: const OutlineInputBorder(),
+                      suffixIcon: _selectedKickoffTime != null
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              tooltip: '時刻をクリア',
+                              onPressed: _clearKickoffTime,
+                            )
+                          : const Icon(Icons.access_time),
+                    ),
+                    readOnly: true,
+                    onTap: _selectKickoffTime,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
 
