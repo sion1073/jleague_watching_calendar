@@ -19,6 +19,12 @@ enum ViewingType {
   dazn,     // DAZN配信視聴
 }
 
+/// HOME or AWAY（HOMEチーム側から見た開催区分）
+enum HomeAway {
+  home,  // HOME
+  away,  // AWAY
+}
+
 /// 試合結果
 @HiveType(typeId: 1)
 class MatchResult extends HiveObject {
@@ -62,6 +68,14 @@ class MatchResult extends HiveObject {
   @HiveField(9)
   String? kickoffTime;
 
+  /// HOME or AWAY（HomeAwayのindexを保存。未選択の場合はnull）
+  @HiveField(10)
+  int? homeAwayIndex;
+
+  /// スタジアム名（未入力の場合はnull）
+  @HiveField(11)
+  String? stadium;
+
   MatchResult({
     required this.matchDate,
     required this.homeTeam,
@@ -73,6 +87,8 @@ class MatchResult extends HiveObject {
     this.memo = '',
     this.highlight,
     this.kickoffTime,
+    this.homeAwayIndex,
+    this.stadium,
   }) : goalScorers = goalScorers ?? [];
 
   /// 勝敗を取得
@@ -89,6 +105,20 @@ class MatchResult extends HiveObject {
   /// 観戦タイプを設定
   set viewingType(ViewingType value) {
     viewingTypeIndex = value.index;
+  }
+
+  /// HOME or AWAYを取得（未選択の場合はnull）
+  HomeAway? get homeAway {
+    final index = homeAwayIndex;
+    if (index == null || index < 0 || index >= HomeAway.values.length) {
+      return null;
+    }
+    return HomeAway.values[index];
+  }
+
+  /// HOME or AWAYを設定（nullで未選択に戻す）
+  set homeAway(HomeAway? value) {
+    homeAwayIndex = value?.index;
   }
 
   /// JSONからMatchResultを生成
@@ -109,6 +139,8 @@ class MatchResult extends HiveObject {
           ? MatchHighlight.fromJson(json['highlight'] as Map<String, dynamic>)
           : null,
       kickoffTime: _normalizeKickoffTime(json['kickoffTime'] as String?),
+      homeAwayIndex: _parseHomeAway(json['homeAway'] as String?),
+      stadium: _normalizeStadium(json['stadium'] as String?),
     );
   }
 
@@ -125,7 +157,28 @@ class MatchResult extends HiveObject {
       'memo': memo,
       'highlight': highlight?.toJson(),
       'kickoffTime': kickoffTime,
+      'homeAway': homeAway?.name,
+      'stadium': stadium,
     };
+  }
+
+  /// HOME/AWAY文字列をインデックスに変換（不正値・未指定はnull）
+  static int? _parseHomeAway(String? value) {
+    switch (value?.toLowerCase()) {
+      case 'home':
+        return HomeAway.home.index;
+      case 'away':
+        return HomeAway.away.index;
+      default:
+        return null;
+    }
+  }
+
+  /// スタジアム名を正規化（前後の空白を除去し、空文字はnull）
+  static String? _normalizeStadium(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
   }
 
   /// キックオフ時刻文字列を "HH:mm" 形式に正規化（不正値・空文字はnull）

@@ -28,6 +28,7 @@ class _SearchScreenState extends State<SearchScreen> {
   // フィルター条件
   String? _selectedSeasonKey;
   String? _selectedHomeTeam;
+  HomeAway? _selectedHomeAway;
   String? _selectedAwayTeam;
   MatchOutcome? _selectedOutcome;
   ViewingType? _selectedViewingType;
@@ -99,6 +100,11 @@ class _SearchScreenState extends State<SearchScreen> {
 
     // HOMEチームフィルター
     if (_selectedHomeTeam != null && match.homeTeam != _selectedHomeTeam) {
+      return false;
+    }
+
+    // HOME/AWAYフィルター（未設定の試合は指定時に除外）
+    if (_selectedHomeAway != null && match.homeAway != _selectedHomeAway) {
       return false;
     }
 
@@ -219,6 +225,11 @@ class _SearchScreenState extends State<SearchScreen> {
     // HOMEチーム
     if (_selectedHomeTeam != null) {
       conditions.add('HOME: $_selectedHomeTeam');
+    }
+
+    // HOME/AWAY
+    if (_selectedHomeAway != null) {
+      conditions.add(_selectedHomeAway!.name.toUpperCase());
     }
 
     // 対戦相手
@@ -421,6 +432,31 @@ class _SearchScreenState extends State<SearchScreen> {
                         onChanged: (value) {
                           setState(() {
                             _selectedHomeTeam = value;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 12),
+
+                      // HOME/AWAYフィルター
+                      DropdownButtonFormField<HomeAway>(
+                        initialValue: _selectedHomeAway,
+                        decoration: const InputDecoration(
+                          labelText: 'HOME/AWAY',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          const DropdownMenuItem(
+                            value: null,
+                            child: Text('すべて'),
+                          ),
+                          ...HomeAway.values.map((type) => DropdownMenuItem(
+                                value: type,
+                                child: Text(type.name.toUpperCase()),
+                              )),
+                        ],
+                        onChanged: (value) {
+                          setState(() {
+                            _selectedHomeAway = value;
                           });
                         },
                       ),

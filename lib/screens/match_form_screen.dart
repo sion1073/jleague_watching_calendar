@@ -35,6 +35,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   // コントローラー
   late TextEditingController _dateController;
   late TextEditingController _kickoffTimeController;
+  late TextEditingController _stadiumController;
   late TextEditingController _homeScoreController;
   late TextEditingController _awayScoreController;
   late TextEditingController _awayTeamOtherController;
@@ -47,6 +48,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   late Season _selectedSeason;
   late DateTime _selectedDate;
   TimeOfDay? _selectedKickoffTime; // 非必須
+  HomeAway? _selectedHomeAway; // 非必須
   late MatchOutcome _selectedOutcome;
   late ViewingType _selectedViewingType;
   late List<GoalScorer> _goalScorers;
@@ -87,6 +89,10 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
           : '',
     );
 
+    // HOME/AWAY・スタジアム（いずれも未入力はnull）
+    _selectedHomeAway = widget.match?.homeAway;
+    _stadiumController = TextEditingController(text: widget.match?.stadium ?? '');
+
     // スコアを分解
     final scoreParts = _parseScore(widget.match?.score ?? '');
     _homeScoreController = TextEditingController(text: scoreParts[0]);
@@ -109,6 +115,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   void dispose() {
     _dateController.dispose();
     _kickoffTimeController.dispose();
+    _stadiumController.dispose();
     _homeScoreController.dispose();
     _awayScoreController.dispose();
     _awayTeamOtherController.dispose();
@@ -456,6 +463,10 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
           ? _formatKickoffTime(_selectedKickoffTime!)
           : null;
 
+      // スタジアム（未入力はnull）
+      final stadiumText = _stadiumController.text.trim();
+      final stadium = stadiumText.isEmpty ? null : stadiumText;
+
       if (_isEditMode) {
         // 編集モード: 既存の試合を更新
         widget.match!.matchDate = _selectedDate;
@@ -473,6 +484,8 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
         widget.match!.memo = _memoController.text.trim();
         widget.match!.highlight = highlight;
         widget.match!.kickoffTime = kickoffTime;
+        widget.match!.homeAway = _selectedHomeAway;
+        widget.match!.stadium = stadium;
 
         // シーズンが変更された場合の処理
         if (_selectedSeason.key != widget.season.key) {
@@ -501,6 +514,8 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
           memo: _memoController.text.trim(),
           highlight: highlight,
           kickoffTime: kickoffTime,
+          homeAwayIndex: _selectedHomeAway?.index,
+          stadium: stadium,
         );
 
         _selectedSeason.addMatch(newMatch);
@@ -670,6 +685,53 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
                     ),
                     readOnly: true,
                     onTap: _selectKickoffTime,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // HOME or AWAY（画面半分）＋スタジアム（画面半分）。いずれも任意
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<HomeAway?>(
+                    initialValue: _selectedHomeAway,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'HOME/AWAY（任意）',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem<HomeAway?>(
+                        value: null,
+                        child: Text('未選択'),
+                      ),
+                      DropdownMenuItem<HomeAway?>(
+                        value: HomeAway.home,
+                        child: Text('HOME'),
+                      ),
+                      DropdownMenuItem<HomeAway?>(
+                        value: HomeAway.away,
+                        child: Text('AWAY'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      setState(() {
+                        _selectedHomeAway = value;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: _stadiumController,
+                    decoration: const InputDecoration(
+                      labelText: 'スタジアム（任意）',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                 ),
               ],
