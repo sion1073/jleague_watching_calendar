@@ -92,6 +92,23 @@ const List<TeamInfo> allTeamInfoList = [
   TeamInfo(name: 'FC琉球', division: 'J3', emblemAssetPath: null),
 ];
 
+/// 所属リーグとして選択できる division（昇降格の対象）
+const List<String> selectableDivisions = ['J1', 'J2', 'J3'];
+
+/// 上書き設定を考慮した、チームの現在の所属 division を返す
+///
+/// [overrides] はチーム名 → division の上書きマップ（アプリ上での昇降格の反映）。
+/// 日本代表（national）や不正な値は上書きされず、デフォルトの division を返す。
+String effectiveDivision(TeamInfo team, Map<String, String> overrides) {
+  final overridden = overrides[team.name];
+  if (overridden != null &&
+      team.division != 'national' &&
+      selectableDivisions.contains(overridden)) {
+    return overridden;
+  }
+  return team.division;
+}
+
 /// チーム名 → TeamInfo の検索マップ（高速ルックアップ用）
 final Map<String, TeamInfo> teamInfoByName = {
   for (final team in allTeamInfoList) team.name: team,
