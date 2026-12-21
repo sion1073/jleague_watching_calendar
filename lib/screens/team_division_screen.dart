@@ -9,8 +9,7 @@ import '../widgets/team_emblem_widget.dart';
 /// 各チームの右端の「J1 ▾」から J1 / J2 / J3 を選ぶと、そのチームは
 /// 該当リーグのセクションに移動します（予定登録時のアウェイチーム候補にも反映）。
 ///
-/// デフォルト（[allTeamInfoList] の定義）と異なるチームには「初期: J2」のように
-/// 元の所属を表示し、右上のメニューから全チームを初期状態に戻せます。
+/// 右上のメニューから、全チームをデフォルト（[allTeamInfoList] の定義）に戻せます。
 class TeamDivisionScreen extends StatelessWidget {
   const TeamDivisionScreen({super.key});
 
@@ -130,17 +129,10 @@ class TeamDivisionScreen extends StatelessWidget {
     TeamInfo team,
   ) {
     final current = settings.divisionOf(team);
-    final changed = current != team.division;
 
     return ListTile(
       leading: TeamEmblemWidget(teamName: team.name, size: 36),
       title: Text(team.name),
-      subtitle: changed
-          ? Text(
-              '初期: ${team.division}',
-              style: TextStyle(color: Theme.of(context).colorScheme.primary),
-            )
-          : null,
       trailing: PopupMenuButton<String>(
         tooltip: '所属リーグを変更',
         initialValue: current,
@@ -163,11 +155,7 @@ class TeamDivisionScreen extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            border: Border.all(
-              color: changed
-                  ? Theme.of(context).colorScheme.primary
-                  : Colors.grey.shade400,
-            ),
+            border: Border.all(color: Colors.grey.shade400),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
@@ -175,10 +163,7 @@ class TeamDivisionScreen extends StatelessWidget {
             children: [
               Text(
                 current,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: changed ? Theme.of(context).colorScheme.primary : null,
-                ),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const Icon(Icons.arrow_drop_down, size: 20),
             ],
