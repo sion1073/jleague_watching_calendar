@@ -42,7 +42,7 @@ void main() {
 
     expect(find.text('J1（19チーム）'), findsOneWidget);
     expect(find.text('J2（21チーム）'), findsOneWidget);
-    expect(find.text('初期: J1'), findsOneWidget);
+    expect(find.textContaining('初期:'), findsNothing);
     expect(settings.teamDivisionOverrides, {'鹿島アントラーズ': 'J2'});
   });
 
