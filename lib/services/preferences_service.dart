@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/team_constants.dart';
 
@@ -7,6 +8,7 @@ class PreferencesService {
   static const String _keyHomeTeams = 'home_teams';
   static const String _keyMatchSortAscending = 'match_sort_ascending';
   static const String _keySelectedLeagues = 'selected_leagues';
+  static const String _keyTeamDivisionOverrides = 'team_division_overrides';
 
   /// 配信視聴を含めるかどうか
   Future<bool> getIncludeStreaming() async {
@@ -56,5 +58,39 @@ class PreferencesService {
   Future<void> setSelectedLeagues(List<String> leagues) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_keySelectedLeagues, leagues);
+  }
+
+  /// チームの所属リーグの上書き設定を取得（チーム名 → 'J1' | 'J2' | 'J3'）
+  ///
+  /// シーズン終了後の昇降格をアプリ上で反映するための設定。
+  /// 未設定のチームは [allTeamInfoList] のデフォルトの所属リーグになる。
+  Future<Map<String, String>> getTeamDivisionOverrides() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyTeamDivisionOverrides);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      return {
+        for (final entry in decoded.entries)
+          if (entry.key is String &&
+              entry.value is String &&
+              selectableDivisions.contains(entry.value))
+            entry.key as String: entry.value as String,
+      };
+    } catch (_) {
+      // 壊れたデータはデフォルトにフォールバック
+      return {};
+    }
+  }
+
+  /// チームの所属リーグの上書き設定を保存
+  Future<void> setTeamDivisionOverrides(Map<String, String> overrides) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (overrides.isEmpty) {
+      await prefs.remove(_keyTeamDivisionOverrides);
+    } else {
+      await prefs.setString(_keyTeamDivisionOverrides, jsonEncode(overrides));
+    }
   }
 }

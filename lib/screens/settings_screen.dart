@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/app_settings.dart';
 import '../constants/team_constants.dart';
 import '../services/preferences_service.dart';
+import 'team_division_screen.dart';
 
 /// 設定画面
 ///
@@ -243,6 +244,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ],
                       const Divider(height: 1),
+                      // チームの所属リーグ（昇降格の反映）
+                      ListTile(
+                        leading: Icon(
+                          Icons.swap_vert,
+                          color: Theme.of(context).primaryColor,
+                        ),
+                        title: const Text('チームの所属リーグ'),
+                        subtitle: Text(
+                          settings.teamDivisionOverrides.isEmpty
+                              ? '昇降格を反映できます'
+                              : '${settings.teamDivisionOverrides.length}チームを変更中',
+                        ),
+                        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => const TeamDivisionScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const Divider(height: 1),
                       // アウェイチームのリーグ選択
                       Padding(
                         padding: const EdgeInsets.symmetric(
@@ -296,6 +319,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Text(
                     'HOMEチームは試合登録時に選択できる応援チームです。\n'
                     'J1, J2, J3, 日本の中から選択できます。\n'
+                    'シーズン終了後は「チームの所属リーグ」で昇降格を反映できます。\n'
                     '対戦相手のリーグを絞り込むと、予定登録時の選択肢が絞られます。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Colors.grey.shade600,

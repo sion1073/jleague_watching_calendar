@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
+import '../constants/team_constants.dart';
 import 'preferences_service.dart';
 
 /// アプリ全体の設定を保持する ChangeNotifier
@@ -11,18 +13,32 @@ class AppSettings extends ChangeNotifier {
   bool _includeStreaming = false;
   bool _matchSortAscending = false;
   List<String> _selectedLeagues = ['j1', 'j2', 'j3'];
+  Map<String, String> _teamDivisionOverrides = {};
   bool _isLoaded = false;
 
   bool get includeStreaming => _includeStreaming;
   bool get matchSortAscending => _matchSortAscending;
   List<String> get selectedLeagues => List.unmodifiable(_selectedLeagues);
   bool get isLoaded => _isLoaded;
+  Map<String, String> get teamDivisionOverrides =>
+      Map.unmodifiable(_teamDivisionOverrides);
+
+  /// 上書き設定を考慮した、チームの現在の所属 division（'J1' | 'J2' | 'J3' | 'national'）
+  String divisionOf(TeamInfo team) =>
+      effectiveDivision(team, _teamDivisionOverrides);
+
+  /// 指定 division に現在所属するチームを、定義順で返す
+  List<TeamInfo> teamsInDivision(String division) => allTeamInfoList
+      .where((t) => divisionOf(t) == division)
+      .toList();
 
   /// SharedPreferences から設定を読み込む（アプリ起動時に一度呼ぶ）
   Future<void> load() async {
     _includeStreaming = await _preferencesService.getIncludeStreaming();
     _matchSortAscending = await _preferencesService.getMatchSortAscending();
     _selectedLeagues = await _preferencesService.getSelectedLeagues();
+    _teamDivisionOverrides =
+        await _preferencesService.getTeamDivisionOverrides();
     _isLoaded = true;
     notifyListeners();
   }
@@ -48,6 +64,34 @@ class AppSettings extends ChangeNotifier {
     _selectedLeagues = List<String>.from(leagues);
     notifyListeners();
     await _preferencesService.setSelectedLeagues(_selectedLeagues);
+  }
+
+  /// チームの所属リーグを変更する（昇降格の反映）
+  ///
+  /// デフォルトの所属リーグと同じ値に戻した場合は、上書き設定を削除する。
+  Future<void> setTeamDivision(TeamInfo team, String division) async {
+    if (team.division == 'national' ||
+        !selectableDivisions.contains(division)) {
+      return;
+    }
+    final updated = Map<String, String>.from(_teamDivisionOverrides);
+    if (division == team.division) {
+      updated.remove(team.name);
+    } else {
+      updated[team.name] = division;
+    }
+    if (mapEquals(updated, _teamDivisionOverrides)) return;
+    _teamDivisionOverrides = updated;
+    notifyListeners();
+    await _preferencesService.setTeamDivisionOverrides(updated);
+  }
+
+  /// すべてのチームの所属リーグをデフォルトに戻す
+  Future<void> resetTeamDivisions() async {
+    if (_teamDivisionOverrides.isEmpty) return;
+    _teamDivisionOverrides = {};
+    notifyListeners();
+    await _preferencesService.setTeamDivisionOverrides({});
   }
 
   /// InheritedWidget ツリーから AppSettings を取得する

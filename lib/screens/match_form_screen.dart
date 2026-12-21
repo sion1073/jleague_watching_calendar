@@ -256,10 +256,12 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   }
 
   /// 選択リーグに基づいて対戦相手チームリストを生成
-  List<String> _getAvailableAwayTeams(List<String> selectedLeagues) {
+  ///
+  /// 所属リーグは設定画面で変更した昇降格（[AppSettings.divisionOf]）を反映する。
+  List<String> _getAvailableAwayTeams(AppSettings settings) {
     final teams = <String>{};
     for (final team in allTeamInfoList) {
-      if (selectedLeagues.contains(team.division.toLowerCase())) {
+      if (settings.selectedLeagues.contains(settings.divisionOf(team).toLowerCase())) {
         teams.add(team.name);
       }
     }
@@ -596,7 +598,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = AppSettings.of(context);
-    final availableAwayTeams = _getAvailableAwayTeams(settings.selectedLeagues);
+    final availableAwayTeams = _getAvailableAwayTeams(settings);
 
     return Scaffold(
       appBar: AppBar(
