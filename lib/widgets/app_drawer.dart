@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import '../screens/login_screen.dart';
 import '../screens/settings_screen.dart';
 import '../services/export_service.dart';
 import '../services/import_service.dart';
-import '../services/simple_auth_service.dart';
 
 /// アプリケーション共通のドロワーメニュー
 ///
@@ -11,7 +9,6 @@ import '../services/simple_auth_service.dart';
 /// - データエクスポート
 /// - データインポート
 /// - 設定
-/// - ログアウト
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
 
@@ -67,12 +64,6 @@ class AppDrawer extends StatelessWidget {
                 ),
               );
             },
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('ログアウト'),
-            onTap: () => _handleLogout(context),
           ),
         ],
       ),
@@ -169,46 +160,6 @@ class AppDrawer extends StatelessWidget {
       messenger.showSnackBar(
         SnackBar(content: Text('インポートに失敗しました: $e')),
       );
-    }
-  }
-
-  /// ログアウト処理
-  Future<void> _handleLogout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('ログアウト'),
-        content: const Text('ログアウトしますか?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('キャンセル'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('ログアウト'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      // ドロワーを閉じる
-      if (context.mounted) {
-        Navigator.pop(context);
-      }
-
-      // ログアウト処理
-      final authService = SimpleAuthService();
-      await authService.logout();
-
-      // ログイン画面に遷移
-      if (context.mounted) {
-        Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const LoginScreen()),
-          (route) => false,
-        );
-      }
     }
   }
 }

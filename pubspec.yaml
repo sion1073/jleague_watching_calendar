@@ -39,9 +39,6 @@ dependencies:
   hive: ^2.2.3
   hive_flutter: ^1.1.0
 
-  # 簡易認証用（SHA-256ハッシュ）
-  crypto: ^3.0.6
-
   # ローカル設定保存
   shared_preferences: ^2.3.4
 

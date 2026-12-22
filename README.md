@@ -7,7 +7,7 @@ J.LEAGUEの試合スケジュールと個人的なメモを管理するPWA（Pro
 - **PWA対応**: ブラウザから直接アクセス可能、ホーム画面に追加してアプリのように使用可能
 - **オフライン動作**: Service Workerによりオフラインでも動作
 - **ローカルストレージ**: データはブラウザ内（IndexedDB）に安全に保存
-- **認証機能**: 簡易パスワード認証でプライバシーを保護
+- **ログイン不要**: データは端末のブラウザ内にのみ保存され、サーバーには送信されません
 - **データバックアップ**: JSONエクスポート/インポート機能
 
 ## 技術スタック
@@ -15,7 +15,6 @@ J.LEAGUEの試合スケジュールと個人的なメモを管理するPWA（Pro
 - **フロントエンド**: Flutter Web
 - **ホスティング**: GitHub Pages
 - **ストレージ**: Hive (IndexedDB wrapper)
-- **認証**: SHA-256ハッシュベース簡易認証
 - **将来予定**: Firebase Auth + GitHub OAuth、GitHub Gist連携
 
 ## 開発フェーズ
@@ -23,7 +22,7 @@ J.LEAGUEの試合スケジュールと個人的なメモを管理するPWA（Pro
 ### フェーズ1: プロトタイプ（完了）
 - [x] プロジェクトセットアップ
 - [x] PWA設定
-- [x] 簡易パスワード認証実装
+- [x] 簡易パスワード認証実装（のちに撤廃。データは端末ローカルのみのためログイン不要に）
 - [x] データモデル設計
 - [x] 基本UI実装
 
@@ -68,25 +67,11 @@ flutter build web --release
 flutter run -d chrome
 ```
 
-### 認証設定（フェーズ1: プロトタイプ）
+### 認証について
 
-現在のバージョンでは簡易パスワード認証を使用しています。
-
-**注意**: フェーズ3でGitHub OAuthに移行する予定です。
-
-#### パスワードの設定方法
-
-1. 新しいパスワードのハッシュを生成:
-```dart
-import 'package:jleague_watching_calendar/services/simple_auth_service.dart';
-
-void main() {
-  final hash = SimpleAuthService.generatePasswordHash('your_password');
-  print(hash);
-}
-```
-
-2. 生成されたハッシュを [lib/services/simple_auth_service.dart](lib/services/simple_auth_service.dart) の `_passwordHash` 定数に設定してください
+ログイン（パスワード認証）はありません。データはアクセスした端末のブラウザ内（IndexedDB）にのみ保存されるため、
+別の端末やブラウザからアクセスしても空の状態から始まります。
+端末間でデータを移す場合や、バックアップを取る場合は、メニューの「データエクスポート / データインポート」を使用してください。
 
 ## デプロイ
 
@@ -108,7 +93,7 @@ jleague_watching_calendar/
 ├── lib/
 │   ├── main.dart           # アプリのエントリーポイント
 │   ├── models/             # データモデル
-│   ├── services/           # ビジネスロジック（認証、ストレージ等）
+│   ├── services/           # ビジネスロジック（ストレージ、設定等）
 │   ├── screens/            # 画面
 │   ├── widgets/            # 再利用可能なウィジェット
 │   └── utils/              # ユーティリティ関数

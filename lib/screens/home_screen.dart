@@ -7,13 +7,14 @@ import '../models/match_result.dart';
 import '../widgets/app_layout.dart';
 import '../widgets/match_calendar_widget.dart';
 import '../widgets/match_statistics_widget.dart';
+import '../widgets/welcome_guide.dart';
 import 'league_list_screen.dart';
 import 'match_form_screen.dart';
 import 'search_screen.dart';
 
 /// ホーム画面
 ///
-/// 認証後のメイン画面。
+/// アプリ起動時に最初に表示されるメイン画面。
 /// カレンダーと統計情報を表示します。
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -236,36 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// データがない場合の表示
   Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.calendar_today_outlined,
-            size: 80,
-            color: Colors.grey.shade400,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            '観戦記録がありません',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: Colors.grey.shade600,
-                ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '試合を登録して観戦記録を始めましょう',
-            style: TextStyle(color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: _openMatchForm,
-            icon: const Icon(Icons.add),
-            label: const Text('試合を登録する'),
-          ),
-        ],
-      ),
-    );
+    return WelcomeGuide(onRegisterPressed: _openMatchForm);
   }
 
   /// コンテンツを構築
