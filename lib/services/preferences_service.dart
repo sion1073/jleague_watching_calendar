@@ -5,7 +5,7 @@ import '../constants/team_constants.dart';
 /// アプリの設定を管理するサービス
 class PreferencesService {
   static const String _keyIncludeStreaming = 'include_streaming';
-  static const String _keyHomeTeams = 'home_teams';
+  static const String _keyMyClubs = 'my_clubs';
   static const String _keyMatchSortAscending = 'match_sort_ascending';
   static const String _keySelectedLeagues = 'selected_leagues';
   static const String _keyTeamDivisionOverrides = 'team_division_overrides';
@@ -34,18 +34,18 @@ class PreferencesService {
     await prefs.setBool(_keyMatchSortAscending, value);
   }
 
-  /// HOMEチームのリストを取得
-  Future<List<String>> getHomeTeams() async {
+  /// My Clubのリストを取得
+  Future<List<String>> getMyClubs() async {
     final prefs = await SharedPreferences.getInstance();
-    final teams = prefs.getStringList(_keyHomeTeams);
-    // デフォルトは homeTeams（日本代表）
-    return teams ?? List<String>.from(homeTeams);
+    final teams = prefs.getStringList(_keyMyClubs);
+    // デフォルトは defaultMyClubs（日本代表）
+    return teams ?? List<String>.from(defaultMyClubs);
   }
 
-  /// HOMEチームのリストを設定
-  Future<void> setHomeTeams(List<String> teams) async {
+  /// My Clubのリストを設定
+  Future<void> setMyClubs(List<String> teams) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_keyHomeTeams, teams);
+    await prefs.setStringList(_keyMyClubs, teams);
   }
 
   /// 選択リーグのリストを取得（'j1', 'j2', 'j3'）

@@ -235,15 +235,15 @@ class _LeagueListScreenState extends State<LeagueListScreen> {
 
   /// チームタブを構築
   Widget _buildTeamTab(bool includeStreaming) {
-    // 全試合からHOMEチーム別に集計（観戦タイプでフィルタリング）
+    // 全試合からMy Club別に集計（観戦タイプでフィルタリング）
     final Map<String, int> teamMatchCounts = {};
     for (final season in _seasons) {
       for (final match in season.matches) {
         // 配信視聴を含める設定がONの場合はすべてカウント
         // OFFの場合はスタジアム観戦のみカウント
         if (includeStreaming || match.viewingType == ViewingType.stadium) {
-          if (teamInfoByName.containsKey(match.homeTeam)) {
-            teamMatchCounts[match.homeTeam] = (teamMatchCounts[match.homeTeam] ?? 0) + 1;
+          if (teamInfoByName.containsKey(match.myClub)) {
+            teamMatchCounts[match.myClub] = (teamMatchCounts[match.myClub] ?? 0) + 1;
           }
         }
       }

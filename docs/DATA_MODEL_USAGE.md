@@ -78,8 +78,8 @@ import 'package:jleague_watching_calendar/models/goal_scorer.dart';
 // 試合結果を作成
 final match = MatchResult(
   matchDate: DateTime(2024, 3, 15),
-  homeTeam: 'FC東京',
-  awayTeam: '鹿島アントラーズ',
+  myClub: 'FC東京',
+  opponent: '鹿島アントラーズ',
   score: '3-2',
   outcomeIndex: MatchOutcome.win.index,
   goalScorers: [
@@ -177,8 +177,8 @@ void filterMatches(Season season) {
 
   // 特定のチームとの試合を取得
   final kashimaMatches = season.matches.where((match) {
-    return match.awayTeam == '鹿島アントラーズ' ||
-           match.homeTeam == '鹿島アントラーズ';
+    return match.opponent == '鹿島アントラーズ' ||
+           match.myClub == '鹿島アントラーズ';
   }).toList();
 
   print('鹿島アントラーズとの試合: ${kashimaMatches.length}件');
@@ -313,7 +313,7 @@ void updateMatchResult(
   // Hiveに保存
   season.save();
 
-  print('試合結果を更新しました: ${match.homeTeam} vs ${match.awayTeam}');
+  print('試合結果を更新しました: ${match.myClub} vs ${match.opponent}');
 }
 ```
 

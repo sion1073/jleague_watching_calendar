@@ -36,10 +36,10 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   late TextEditingController _dateController;
   late TextEditingController _kickoffTimeController;
   late TextEditingController _stadiumController;
-  late TextEditingController _homeScoreController;
-  late TextEditingController _awayScoreController;
-  late TextEditingController _awayTeamOtherController;
-  late TextEditingController _homeTeamOtherController;
+  late TextEditingController _myClubScoreController;
+  late TextEditingController _opponentScoreController;
+  late TextEditingController _opponentOtherController;
+  late TextEditingController _myClubOtherController;
   late TextEditingController _memoController;
   late TextEditingController _highlightUrlController;
   late TextEditingController _highlightTitleController;
@@ -53,14 +53,14 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   late ViewingType _selectedViewingType;
   late List<GoalScorer> _goalScorers;
   List<Season> _availableSeasons = [];
-  List<String> _availableHomeTeams = [];
+  List<String> _availableMyClubs = [];
 
   // チーム選択
-  String? _selectedHomeTeam;
-  String? _selectedAwayTeam;
+  String? _selectedMyClub;
+  String? _selectedOpponent;
 
-  bool get _isHomeTeamOther => _selectedHomeTeam == 'その他';
-  bool get _isAwayTeamOther => _selectedAwayTeam == 'その他';
+  bool get _isMyClubOther => _selectedMyClub == 'その他';
+  bool get _isOpponentOther => _selectedOpponent == 'その他';
 
   bool _isLoading = false;
   bool _isEditMode = false;
@@ -95,19 +95,19 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
 
     // スコアを分解
     final scoreParts = _parseScore(widget.match?.score ?? '');
-    _homeScoreController = TextEditingController(text: scoreParts[0]);
-    _awayScoreController = TextEditingController(text: scoreParts[1]);
+    _myClubScoreController = TextEditingController(text: scoreParts[0]);
+    _opponentScoreController = TextEditingController(text: scoreParts[1]);
 
     _memoController = TextEditingController(text: widget.match?.memo ?? '');
-    _awayTeamOtherController = TextEditingController();
-    _homeTeamOtherController = TextEditingController();
+    _opponentOtherController = TextEditingController();
+    _myClubOtherController = TextEditingController();
 
     // ハイライトの初期化
     final highlight = widget.match?.highlight;
     _highlightUrlController = TextEditingController(text: highlight?.url ?? '');
     _highlightTitleController = TextEditingController(text: highlight?.title ?? 'ハイライト');
 
-    // 利用可能なシーズンとHOMEチームを取得
+    // 利用可能なシーズンとMy Clubを取得
     _loadSettings();
   }
 
@@ -116,58 +116,58 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
     _dateController.dispose();
     _kickoffTimeController.dispose();
     _stadiumController.dispose();
-    _homeScoreController.dispose();
-    _awayScoreController.dispose();
-    _awayTeamOtherController.dispose();
-    _homeTeamOtherController.dispose();
+    _myClubScoreController.dispose();
+    _opponentScoreController.dispose();
+    _opponentOtherController.dispose();
+    _myClubOtherController.dispose();
     _memoController.dispose();
     _highlightUrlController.dispose();
     _highlightTitleController.dispose();
     super.dispose();
   }
 
-  /// シーズンとHOMEチーム設定を読み込む
+  /// シーズンとMy Club設定を読み込む
   Future<void> _loadSettings() async {
     try {
       final seasons = _seasonService.getSeasonsOrderedByYear(ascending: false);
-      final homeTeams = await _preferencesService.getHomeTeams();
+      final myClubs = await _preferencesService.getMyClubs();
 
       // チーム選択の初期値
-      final homeTeam = widget.match?.homeTeam;
-      final awayTeam = widget.match?.awayTeam;
+      final myClub = widget.match?.myClub;
+      final opponent = widget.match?.opponent;
 
-      // HOMEチームの初期値（リストに存在する場合のみ設定）
-      String? selectedHomeTeam;
-      String homeTeamOtherText = '';
-      if (homeTeam != null) {
-        if (homeTeams.contains(homeTeam)) {
-          selectedHomeTeam = homeTeam;
-        } else if (homeTeam.isNotEmpty && homeTeams.contains('その他')) {
-          selectedHomeTeam = 'その他';
-          homeTeamOtherText = homeTeam;
+      // My Clubの初期値（リストに存在する場合のみ設定）
+      String? selectedMyClub;
+      String myClubOtherText = '';
+      if (myClub != null) {
+        if (myClubs.contains(myClub)) {
+          selectedMyClub = myClub;
+        } else if (myClub.isNotEmpty && myClubs.contains('その他')) {
+          selectedMyClub = 'その他';
+          myClubOtherText = myClub;
         }
       }
 
       // 対戦相手の初期値
-      String? selectedAwayTeam;
-      String awayTeamOtherText = '';
-      if (awayTeam != null) {
-        if (allOpponentTeams.contains(awayTeam)) {
-          selectedAwayTeam = awayTeam;
-        } else if (awayTeam.isNotEmpty) {
+      String? selectedOpponent;
+      String opponentOtherText = '';
+      if (opponent != null) {
+        if (allOpponentTeams.contains(opponent)) {
+          selectedOpponent = opponent;
+        } else if (opponent.isNotEmpty) {
           // 定義済みリストにない場合は「その他」として扱い、実際の名前をテキストフィールドに設定
-          selectedAwayTeam = 'その他';
-          awayTeamOtherText = awayTeam;
+          selectedOpponent = 'その他';
+          opponentOtherText = opponent;
         }
       }
 
       setState(() {
         _availableSeasons = seasons;
-        _availableHomeTeams = homeTeams;
-        _selectedHomeTeam = selectedHomeTeam;
-        _homeTeamOtherController.text = homeTeamOtherText;
-        _selectedAwayTeam = selectedAwayTeam;
-        _awayTeamOtherController.text = awayTeamOtherText;
+        _availableMyClubs = myClubs;
+        _selectedMyClub = selectedMyClub;
+        _myClubOtherController.text = myClubOtherText;
+        _selectedOpponent = selectedOpponent;
+        _opponentOtherController.text = opponentOtherText;
       });
     } catch (e) {
       if (mounted) {
@@ -258,7 +258,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   /// 選択リーグに基づいて対戦相手チームリストを生成
   ///
   /// 所属リーグは設定画面で変更した昇降格（[AppSettings.divisionOf]）を反映する。
-  List<String> _getAvailableAwayTeams(AppSettings settings) {
+  List<String> _getAvailableOpponents(AppSettings settings) {
     final teams = <String>{};
     for (final team in allTeamInfoList) {
       if (settings.selectedLeagues.contains(settings.divisionOf(team).toLowerCase())) {
@@ -272,33 +272,33 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   }
 
   /// 得点者のチーム選択肢を取得
-  /// HOMEチームと対戦相手が両方選択されている場合はその2つのみ、
+  /// My Clubと対戦相手が両方選択されている場合はその2つのみ、
   /// そうでない場合は引数のチームリストから選択できるようにする
   List<String> _getGoalScorerTeamOptions(List<String> availableTeams) {
-    if (_selectedHomeTeam != null && _selectedAwayTeam != null) {
-      final homeTeamDisplay = _isHomeTeamOther
-          ? (_homeTeamOtherController.text.trim().isNotEmpty
-              ? _homeTeamOtherController.text.trim()
+    if (_selectedMyClub != null && _selectedOpponent != null) {
+      final myClubDisplay = _isMyClubOther
+          ? (_myClubOtherController.text.trim().isNotEmpty
+              ? _myClubOtherController.text.trim()
               : 'その他')
-          : _selectedHomeTeam!;
-      final awayTeamDisplay = _isAwayTeamOther
-          ? (_awayTeamOtherController.text.trim().isNotEmpty
-              ? _awayTeamOtherController.text.trim()
+          : _selectedMyClub!;
+      final opponentDisplay = _isOpponentOther
+          ? (_opponentOtherController.text.trim().isNotEmpty
+              ? _opponentOtherController.text.trim()
               : 'その他')
-          : _selectedAwayTeam!;
-      return [homeTeamDisplay, awayTeamDisplay];
+          : _selectedOpponent!;
+      return [myClubDisplay, opponentDisplay];
     }
     return availableTeams;
   }
 
   /// 得点者を追加するダイアログを表示
-  Future<void> _showAddGoalScorerDialog(List<String> availableAwayTeams) async {
+  Future<void> _showAddGoalScorerDialog(List<String> availableOpponents) async {
     final nameController = TextEditingController();
     final minuteController = TextEditingController();
     String? selectedTeam;
 
     // 得点者のチーム選択肢を取得
-    final teamOptions = _getGoalScorerTeamOptions(availableAwayTeams);
+    final teamOptions = _getGoalScorerTeamOptions(availableOpponents);
 
     final result = await showDialog<bool>(
       context: context,
@@ -426,8 +426,8 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
     switch (viewingType) {
       case ViewingType.stadium:
         return 'スタジアム';
-      case ViewingType.dazn:
-        return 'DAZN';
+      case ViewingType.streaming:
+        return '配信';
     }
   }
 
@@ -443,10 +443,10 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
 
     try {
       // スコアを組み立て
-      final homeScore = _homeScoreController.text.trim();
-      final awayScore = _awayScoreController.text.trim();
-      final score = (homeScore.isNotEmpty && awayScore.isNotEmpty)
-          ? '$homeScore-$awayScore'
+      final myClubScore = _myClubScoreController.text.trim();
+      final opponentScore = _opponentScoreController.text.trim();
+      final score = (myClubScore.isNotEmpty && opponentScore.isNotEmpty)
+          ? '$myClubScore-$opponentScore'
           : '';
 
       // ハイライト情報を作成
@@ -472,12 +472,12 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
       if (_isEditMode) {
         // 編集モード: 既存の試合を更新
         widget.match!.matchDate = _selectedDate;
-        widget.match!.homeTeam = _isHomeTeamOther
-            ? _homeTeamOtherController.text.trim()
-            : (_selectedHomeTeam ?? '');
-        widget.match!.awayTeam = _isAwayTeamOther
-            ? _awayTeamOtherController.text.trim()
-            : (_selectedAwayTeam ?? '');
+        widget.match!.myClub = _isMyClubOther
+            ? _myClubOtherController.text.trim()
+            : (_selectedMyClub ?? '');
+        widget.match!.opponent = _isOpponentOther
+            ? _opponentOtherController.text.trim()
+            : (_selectedOpponent ?? '');
         widget.match!.score = score;
         widget.match!.outcome = _selectedOutcome;
         widget.match!.viewingType = _selectedViewingType;
@@ -503,12 +503,12 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
         // 新規登録モード
         final newMatch = MatchResult(
           matchDate: _selectedDate,
-          homeTeam: _isHomeTeamOther
-              ? _homeTeamOtherController.text.trim()
-              : (_selectedHomeTeam ?? ''),
-          awayTeam: _isAwayTeamOther
-              ? _awayTeamOtherController.text.trim()
-              : (_selectedAwayTeam ?? ''),
+          myClub: _isMyClubOther
+              ? _myClubOtherController.text.trim()
+              : (_selectedMyClub ?? ''),
+          opponent: _isOpponentOther
+              ? _opponentOtherController.text.trim()
+              : (_selectedOpponent ?? ''),
           score: score,
           outcomeIndex: _selectedOutcome.index,
           viewingTypeIndex: _selectedViewingType.index,
@@ -559,7 +559,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
       builder: (context) => AlertDialog(
         title: const Text('試合記録を削除'),
         content: Text(
-          '「${widget.match!.homeTeam} vs ${widget.match!.awayTeam}」の試合記録を削除しますか？',
+          '「${widget.match!.myClub} vs ${widget.match!.opponent}」の試合記録を削除しますか？',
         ),
         actions: [
           TextButton(
@@ -598,7 +598,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = AppSettings.of(context);
-    final availableAwayTeams = _getAvailableAwayTeams(settings);
+    final availableOpponents = _getAvailableOpponents(settings);
 
     return Scaffold(
       appBar: AppBar(
@@ -740,58 +740,58 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
             ),
             const SizedBox(height: 16),
 
-            // HOMEチーム
+            // My Club
             DropdownButtonFormField<String>(
-              value: _selectedHomeTeam,
+              value: _selectedMyClub,
               decoration: const InputDecoration(
-                labelText: 'HOMEチーム',
+                labelText: 'My Club',
                 border: OutlineInputBorder(),
-                helperText: '設定画面でHOMEチームを選択できます',
+                helperText: '設定画面でMy Clubを選択できます',
               ),
-              items: _availableHomeTeams.isEmpty
+              items: _availableMyClubs.isEmpty
                   ? [
                       const DropdownMenuItem(
                         value: null,
-                        child: Text('HOMEチームが設定されていません'),
+                        child: Text('My Clubが設定されていません'),
                       ),
                     ]
-                  : _availableHomeTeams.map((team) {
+                  : _availableMyClubs.map((team) {
                       return DropdownMenuItem(
                         value: team,
                         child: Text(team),
                       );
                     }).toList(),
-              onChanged: _availableHomeTeams.isEmpty
+              onChanged: _availableMyClubs.isEmpty
                   ? null
                   : (value) {
                       setState(() {
-                        _selectedHomeTeam = value;
+                        _selectedMyClub = value;
                         if (value != 'その他') {
-                          _homeTeamOtherController.clear();
+                          _myClubOtherController.clear();
                         }
                       });
                     },
               validator: (value) {
-                if (_availableHomeTeams.isEmpty) {
-                  return '設定画面でHOMEチームを選択してください';
+                if (_availableMyClubs.isEmpty) {
+                  return '設定画面でMy Clubを選択してください';
                 }
                 if (value == null || value.isEmpty) {
-                  return 'HOMEチームを選択してください';
+                  return 'My Clubを選択してください';
                 }
                 return null;
               },
             ),
-            if (_isHomeTeamOther) ...[
+            if (_isMyClubOther) ...[
               const SizedBox(height: 12),
               TextFormField(
-                controller: _homeTeamOtherController,
+                controller: _myClubOtherController,
                 decoration: const InputDecoration(
-                  labelText: 'HOMEチーム名を入力',
+                  labelText: 'My Club名を入力',
                   border: OutlineInputBorder(),
                   hintText: '例: パリ・サンジェルマンFC、フランス',
                 ),
                 validator: (value) {
-                  if (_isHomeTeamOther && (value == null || value.trim().isEmpty)) {
+                  if (_isMyClubOther && (value == null || value.trim().isEmpty)) {
                     return 'チーム名を入力してください';
                   }
                   return null;
@@ -800,15 +800,15 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
             ],
             const SizedBox(height: 16),
 
-            // アウェイチーム
+            // 対戦相手
             DropdownButtonFormField<String>(
-              initialValue: _selectedAwayTeam,
+              initialValue: _selectedOpponent,
               decoration: const InputDecoration(
-                labelText: 'アウェイチーム',
+                labelText: '対戦相手',
                 border: OutlineInputBorder(),
                 helperText: '設定画面でリーグを絞り込めます',
               ),
-              items: availableAwayTeams.map((team) {
+              items: availableOpponents.map((team) {
                 return DropdownMenuItem(
                   value: team,
                   child: Text(team),
@@ -816,31 +816,31 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
               }).toList(),
               onChanged: (value) {
                 setState(() {
-                  _selectedAwayTeam = value;
+                  _selectedOpponent = value;
                   if (value != 'その他') {
-                    _awayTeamOtherController.clear();
+                    _opponentOtherController.clear();
                   }
                 });
               },
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  return 'アウェイチームを選択してください';
+                  return '対戦相手を選択してください';
                 }
                 return null;
               },
             ),
-            if (_isAwayTeamOther) ...[
+            if (_isOpponentOther) ...[
               const SizedBox(height: 12),
               TextFormField(
-                controller: _awayTeamOtherController,
+                controller: _opponentOtherController,
                 decoration: const InputDecoration(
-                  labelText: 'アウェイチーム名を入力',
+                  labelText: '対戦相手名を入力',
                   border: OutlineInputBorder(),
                   hintText: '例: パリ・サンジェルマンFC、フランス',
                 ),
                 autofocus: true,
                 validator: (value) {
-                  if (_isAwayTeamOther && (value == null || value.trim().isEmpty)) {
+                  if (_isOpponentOther && (value == null || value.trim().isEmpty)) {
                     return 'チーム名を入力してください';
                   }
                   return null;
@@ -854,9 +854,9 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
               children: [
                 Expanded(
                   child: TextFormField(
-                    controller: _homeScoreController,
+                    controller: _myClubScoreController,
                     decoration: const InputDecoration(
-                      labelText: 'HOMEスコア',
+                      labelText: 'My Clubスコア',
                       border: OutlineInputBorder(),
                       hintText: '0',
                     ),
@@ -873,9 +873,9 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
                 ),
                 Expanded(
                   child: TextFormField(
-                    controller: _awayScoreController,
+                    controller: _opponentScoreController,
                     decoration: const InputDecoration(
-                      labelText: 'アウェイスコア',
+                      labelText: '対戦相手スコア',
                       border: OutlineInputBorder(),
                       hintText: '0',
                     ),
@@ -976,7 +976,7 @@ class _MatchFormScreenState extends State<MatchFormScreen> {
                       }),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
-                      onPressed: () => _showAddGoalScorerDialog(availableAwayTeams),
+                      onPressed: () => _showAddGoalScorerDialog(availableOpponents),
                       icon: const Icon(Icons.add),
                       label: const Text('得点者を追加'),
                       style: OutlinedButton.styleFrom(

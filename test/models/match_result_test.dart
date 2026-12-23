@@ -5,15 +5,15 @@ void main() {
   group('MatchResult kickoffTime', () {
     Map<String, dynamic> baseJson() => {
           'matchDate': '2026-03-01T00:00:00.000',
-          'homeTeam': '日本',
-          'awayTeam': 'スペイン',
+          'myClub': '日本',
+          'opponent': 'スペイン',
         };
 
     test('キックオフ時刻はデフォルトでnull', () {
       final match = MatchResult(
         matchDate: DateTime(2026, 3, 1),
-        homeTeam: 'A',
-        awayTeam: 'B',
+        myClub: 'A',
+        opponent: 'B',
       );
       expect(match.kickoffTime, isNull);
     });
@@ -43,15 +43,15 @@ void main() {
   group('MatchResult homeAway / stadium', () {
     Map<String, dynamic> baseJson() => {
           'matchDate': '2026-03-01T00:00:00.000',
-          'homeTeam': '日本',
-          'awayTeam': 'スペイン',
+          'myClub': '日本',
+          'opponent': 'スペイン',
         };
 
     test('HOME/AWAYとスタジアムはデフォルトでnull', () {
       final match = MatchResult(
         matchDate: DateTime(2026, 3, 1),
-        homeTeam: 'A',
-        awayTeam: 'B',
+        myClub: 'A',
+        opponent: 'B',
       );
       expect(match.homeAway, isNull);
       expect(match.stadium, isNull);
@@ -86,13 +86,33 @@ void main() {
     test('homeAwayセッターでnullに戻せる', () {
       final match = MatchResult(
         matchDate: DateTime(2026, 3, 1),
-        homeTeam: 'A',
-        awayTeam: 'B',
+        myClub: 'A',
+        opponent: 'B',
         homeAwayIndex: HomeAway.away.index,
       );
       expect(match.homeAway, HomeAway.away);
       match.homeAway = null;
       expect(match.homeAwayIndex, isNull);
+    });
+  });
+
+  group('MatchResult エクスポートのキー名', () {
+    test('myClub・opponent・streaming で出力し、読み戻せる', () {
+      final match = MatchResult(
+        matchDate: DateTime(2026, 3, 1),
+        myClub: 'A',
+        opponent: 'B',
+        viewingTypeIndex: ViewingType.streaming.index,
+      );
+      final json = match.toJson();
+      expect(json['myClub'], 'A');
+      expect(json['opponent'], 'B');
+      expect(json['viewingType'], 'streaming');
+
+      final restored = MatchResult.fromJson(json);
+      expect(restored.myClub, 'A');
+      expect(restored.opponent, 'B');
+      expect(restored.viewingType, ViewingType.streaming);
     });
   });
 }

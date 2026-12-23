@@ -56,7 +56,7 @@ class WelcomeGuide extends StatelessWidget {
               ),
               const _GuideStep(
                 number: 4,
-                text: '左上のメニューから、HOMEチームなどの設定やデータのバックアップができます',
+                text: '左上のメニューから、My Clubなどの設定やデータのバックアップができます',
               ),
               const SizedBox(height: 16),
               Card(

@@ -7,7 +7,7 @@ import '../widgets/team_emblem_widget.dart';
 ///
 /// シーズン終了後の昇降格を、コードの修正・デプロイなしでアプリ上から反映します。
 /// 各チームの右端の「J1 ▾」から J1 / J2 / J3 を選ぶと、そのチームは
-/// 該当リーグのセクションに移動します（予定登録時のアウェイチーム候補にも反映）。
+/// 該当リーグのセクションに移動します（予定登録時の対戦相手候補にも反映）。
 ///
 /// 右上のメニューから、全チームをデフォルト（[allTeamInfoList] の定義）に戻せます。
 class TeamDivisionScreen extends StatelessWidget {

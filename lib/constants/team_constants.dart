@@ -1,6 +1,6 @@
 // Jリーグチーム情報の定数
 //
-// HOMEチームと対戦相手の選択肢を提供します。
+// My Clubと対戦相手の選択肢を提供します。
 
 /// チーム情報を保持するクラス
 class TeamInfo {
@@ -130,8 +130,8 @@ List<String> get j2Teams => _teamNamesByDivision('J2');
 /// J3リーグのチーム名リスト
 List<String> get j3Teams => _teamNamesByDivision('J3');
 
-/// HOMEチームのデフォルト選択肢（日本代表）
-List<String> get homeTeams =>
+/// My Clubのデフォルト選択肢（日本代表）
+List<String> get defaultMyClubs =>
     allTeamInfoList
         .where((t) => t.division == 'national')
         .map((t) => t.name)

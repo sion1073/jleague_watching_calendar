@@ -14,8 +14,8 @@ Season (シーズン) - typeId: 0
     │
     ├── MatchResult (試合結果) - typeId: 1
     │   ├── matchDate: DateTime       # 試合日
-    │   ├── homeTeam: String          # ホームチーム名
-    │   ├── awayTeam: String          # 対戦相手チーム名
+    │   ├── myClub: String            # My Club名
+    │   ├── opponent: String          # 対戦相手名
     │   ├── score: String             # スコア（例: "3-2"）
     │   ├── outcomeIndex: int         # 勝敗のインデックス
     │   ├── goalScorers: List<GoalScorer> # 得点者リスト
@@ -93,7 +93,7 @@ Season (シーズン) - typeId: 0
 
 - **判定機能**
   - 試合終了の判定
-  - ホームチーム勝利の判定
+  - My Clubの勝利判定
 
 ### 3. GoalScorer（得点者）クラス
 

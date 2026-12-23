@@ -80,11 +80,11 @@ class _SeasonDetailScreenState extends State<SeasonDetailScreen> {
         if (settings.matchSortAscending) {
           final dateComparison = aDate.compareTo(bDate);
           if (dateComparison != 0) return dateComparison;
-          return a.homeTeam.compareTo(b.homeTeam);
+          return a.myClub.compareTo(b.myClub);
         } else {
           final dateComparison = bDate.compareTo(aDate);
           if (dateComparison != 0) return dateComparison;
-          return b.homeTeam.compareTo(a.homeTeam);
+          return b.myClub.compareTo(a.myClub);
         }
       });
 

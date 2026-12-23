@@ -18,8 +18,8 @@ class MatchResultAdapter extends TypeAdapter<MatchResult> {
     };
     return MatchResult(
       matchDate: fields[0] as DateTime,
-      homeTeam: fields[1] as String,
-      awayTeam: fields[2] as String,
+      myClub: fields[1] as String,
+      opponent: fields[2] as String,
       score: fields[3] as String,
       outcomeIndex: fields[4] as int,
       viewingTypeIndex: fields[7] as int,
@@ -39,9 +39,9 @@ class MatchResultAdapter extends TypeAdapter<MatchResult> {
       ..writeByte(0)
       ..write(obj.matchDate)
       ..writeByte(1)
-      ..write(obj.homeTeam)
+      ..write(obj.myClub)
       ..writeByte(2)
-      ..write(obj.awayTeam)
+      ..write(obj.opponent)
       ..writeByte(3)
       ..write(obj.score)
       ..writeByte(4)
