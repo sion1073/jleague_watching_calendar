@@ -9,7 +9,7 @@ import 'team_division_screen.dart';
 /// アプリの各種設定を管理します。
 /// - 配信視聴を含めるかどうか
 /// - 試合リストのソート順（昇順/降順）
-/// - HOMEチームの選択
+/// - My Clubの選択
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -19,21 +19,21 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final _preferencesService = PreferencesService();
-  List<String> _selectedHomeTeams = [];
+  List<String> _selectedMyClubs = [];
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadHomeTeams();
+    _loadMyClubs();
   }
 
-  /// HOMEチーム設定を読み込む
-  Future<void> _loadHomeTeams() async {
+  /// My Club設定を読み込む
+  Future<void> _loadMyClubs() async {
     try {
-      final homeTeams = await _preferencesService.getHomeTeams();
+      final myClubs = await _preferencesService.getMyClubs();
       setState(() {
-        _selectedHomeTeams = homeTeams;
+        _selectedMyClubs = myClubs;
         _isLoading = false;
       });
     } catch (e) {
@@ -48,21 +48,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// HOMEチーム選択画面を表示
-  Future<void> _showHomeTeamSelectionDialog() async {
+  /// My Club選択画面を表示
+  Future<void> _showMyClubSelectionDialog() async {
     // 全チームリストを作成（全 division + その他）
     final allTeams = allTeamInfoList.map((t) => t.name).toSet().toList()
       ..add('その他')
       ..sort();
 
     // 一時的な選択状態を保持
-    final tempSelectedTeams = List<String>.from(_selectedHomeTeams);
+    final tempSelectedTeams = List<String>.from(_selectedMyClubs);
 
     final result = await showDialog<List<String>>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('HOMEチームを選択'),
+          title: const Text('My Clubを選択'),
           content: SizedBox(
             width: double.maxFinite,
             child: ListView.builder(
@@ -104,16 +104,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (result != null) {
       setState(() {
-        _selectedHomeTeams = result;
+        _selectedMyClubs = result;
       });
-      await _preferencesService.setHomeTeams(result);
+      await _preferencesService.setMyClubs(result);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               result.isEmpty
-                  ? 'HOMEチームが選択されていません'
-                  : 'HOMEチームを${result.length}件選択しました',
+                  ? 'My Clubが選択されていません'
+                  : 'My Clubを${result.length}件選択しました',
             ),
           ),
         );
@@ -145,7 +145,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       SwitchListTile(
                         title: const Text('配信視聴を含める'),
-                        subtitle: const Text('DAZN視聴の試合も表示します'),
+                        subtitle: const Text('配信視聴の試合も表示します'),
                         value: settings.includeStreaming,
                         onChanged: (value) {
                           settings.setIncludeStreaming(value);
@@ -204,32 +204,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Icons.sports_soccer,
                           color: Theme.of(context).primaryColor,
                         ),
-                        title: const Text('HOMEチーム'),
+                        title: const Text('My Club'),
                         subtitle: Text(
-                          _selectedHomeTeams.isEmpty
+                          _selectedMyClubs.isEmpty
                               ? '未選択'
-                              : '${_selectedHomeTeams.length}チーム選択中',
+                              : '${_selectedMyClubs.length}チーム選択中',
                         ),
                         trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                        onTap: _showHomeTeamSelectionDialog,
+                        onTap: _showMyClubSelectionDialog,
                       ),
-                      if (_selectedHomeTeams.isNotEmpty) ...[
+                      if (_selectedMyClubs.isNotEmpty) ...[
                         const Divider(height: 1),
                         Padding(
                           padding: const EdgeInsets.all(16.0),
                           child: Wrap(
                             spacing: 8.0,
                             runSpacing: 8.0,
-                            children: _selectedHomeTeams.map((team) {
+                            children: _selectedMyClubs.map((team) {
                               return Chip(
                                 label: Text(team),
                                 deleteIcon: const Icon(Icons.close, size: 16),
                                 onDeleted: () async {
                                   setState(() {
-                                    _selectedHomeTeams.remove(team);
+                                    _selectedMyClubs.remove(team);
                                   });
                                   await _preferencesService
-                                      .setHomeTeams(_selectedHomeTeams);
+                                      .setMyClubs(_selectedMyClubs);
                                   if (mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
@@ -266,7 +266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         },
                       ),
                       const Divider(height: 1),
-                      // アウェイチームのリーグ選択
+                      // 対戦相手のリーグ選択
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16.0,
@@ -279,7 +279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               contentPadding: EdgeInsets.zero,
                               leading: Icon(Icons.groups),
                               title: Text('対戦相手のリーグ'),
-                              subtitle: Text('予定登録時に選択できるアウェイチームのリーグ'),
+                              subtitle: Text('予定登録時に選択できる対戦相手のリーグ'),
                             ),
                             ...[
                               ('j1', 'J1リーグ'),
@@ -317,7 +317,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: Text(
-                    'HOMEチームは試合登録時に選択できる応援チームです。\n'
+                    'My Clubは試合登録時に選択できる応援チームです。\n'
                     'J1, J2, J3, 日本の中から選択できます。\n'
                     'シーズン終了後は「チームの所属リーグ」で昇降格を反映できます。\n'
                     '対戦相手のリーグを絞り込むと、予定登録時の選択肢が絞られます。',

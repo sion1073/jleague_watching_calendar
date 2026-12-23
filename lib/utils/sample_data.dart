@@ -13,8 +13,8 @@ class SampleData {
         // 第1節: 勝利
         MatchResult(
           matchDate: DateTime(2024, 2, 23),
-          homeTeam: 'FC東京',
-          awayTeam: '鹿島アントラーズ',
+          myClub: 'FC東京',
+          opponent: '鹿島アントラーズ',
           score: '3-2',
           outcomeIndex: MatchOutcome.win.index,
           goalScorers: [
@@ -30,8 +30,8 @@ class SampleData {
         // 第2節: 引き分け
         MatchResult(
           matchDate: DateTime(2024, 3, 1),
-          homeTeam: '浦和レッズ',
-          awayTeam: 'FC東京',
+          myClub: '浦和レッズ',
+          opponent: 'FC東京',
           score: '1-1',
           outcomeIndex: MatchOutcome.draw.index,
           goalScorers: [
@@ -44,8 +44,8 @@ class SampleData {
         // 第3節: 敗北
         MatchResult(
           matchDate: DateTime(2024, 3, 8),
-          homeTeam: 'FC東京',
-          awayTeam: '川崎フロンターレ',
+          myClub: 'FC東京',
+          opponent: '川崎フロンターレ',
           score: '1-2',
           outcomeIndex: MatchOutcome.lose.index,
           goalScorers: [
@@ -59,8 +59,8 @@ class SampleData {
         // 第4節: 勝利
         MatchResult(
           matchDate: DateTime(2024, 3, 15),
-          homeTeam: '横浜F・マリノス',
-          awayTeam: 'FC東京',
+          myClub: '横浜F・マリノス',
+          opponent: 'FC東京',
           score: '0-2',
           outcomeIndex: MatchOutcome.win.index,
           goalScorers: [
@@ -73,8 +73,8 @@ class SampleData {
         // 第5節: 試合前
         MatchResult(
           matchDate: DateTime(2024, 3, 22),
-          homeTeam: 'FC東京',
-          awayTeam: 'ヴィッセル神戸',
+          myClub: 'FC東京',
+          opponent: 'ヴィッセル神戸',
           score: '',
           outcomeIndex: MatchOutcome.tbd.index,
           memo: 'ホームで絶対勝つ！',
@@ -91,8 +91,8 @@ class SampleData {
       matches: [
         MatchResult(
           matchDate: DateTime(2023, 2, 18),
-          homeTeam: 'FC東京',
-          awayTeam: 'サンフレッチェ広島',
+          myClub: 'FC東京',
+          opponent: 'サンフレッチェ広島',
           score: '2-1',
           outcomeIndex: MatchOutcome.win.index,
           goalScorers: [
@@ -104,8 +104,8 @@ class SampleData {
         ),
         MatchResult(
           matchDate: DateTime(2023, 2, 25),
-          homeTeam: '名古屋グランパス',
-          awayTeam: 'FC東京',
+          myClub: '名古屋グランパス',
+          opponent: 'FC東京',
           score: '3-2',
           outcomeIndex: MatchOutcome.lose.index,
           goalScorers: [
@@ -141,13 +141,13 @@ class SampleData {
   /// 試合のテンプレートを生成（新規登録用）
   static MatchResult createMatchTemplate({
     required DateTime matchDate,
-    String homeTeam = 'FC東京',
-    String awayTeam = '',
+    String myClub = 'FC東京',
+    String opponent = '',
   }) {
     return MatchResult(
       matchDate: matchDate,
-      homeTeam: homeTeam,
-      awayTeam: awayTeam,
+      myClub: myClub,
+      opponent: opponent,
       score: '',
       outcomeIndex: MatchOutcome.tbd.index,
       memo: '',

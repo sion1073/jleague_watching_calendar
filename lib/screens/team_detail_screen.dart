@@ -12,7 +12,7 @@ import 'match_form_screen.dart';
 import 'season_form_screen.dart';
 import '../widgets/match_card_headline.dart';
 
-/// HOMEチーム詳細画面
+/// My Club詳細画面
 ///
 /// 特定のチームの全シーズン横断での試合一覧を表示します。
 class TeamDetailScreen extends StatefulWidget {
@@ -58,7 +58,7 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
       final List<_MatchWithSeason> matches = [];
       for (final season in seasons) {
         for (final match in season.matches) {
-          if (match.homeTeam == widget.teamName) {
+          if (match.myClub == widget.teamName) {
             matches.add(_MatchWithSeason(
               season: season,
               match: match,
@@ -174,11 +174,11 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
         if (settings.matchSortAscending) {
           final dateComparison = aDate.compareTo(bDate);
           if (dateComparison != 0) return dateComparison;
-          return a.match.homeTeam.compareTo(b.match.homeTeam);
+          return a.match.myClub.compareTo(b.match.myClub);
         } else {
           final dateComparison = bDate.compareTo(aDate);
           if (dateComparison != 0) return dateComparison;
-          return b.match.homeTeam.compareTo(a.match.homeTeam);
+          return b.match.myClub.compareTo(a.match.myClub);
         }
       });
 
@@ -372,7 +372,7 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
                         Expanded(
                           child: MatchCardHeadline(
                             match: match,
-                            showHomeTeam: false,
+                            showMyClub: false,
                             seasonName: season.name,
                           ),
                         ),

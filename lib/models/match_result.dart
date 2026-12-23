@@ -16,10 +16,10 @@ enum MatchOutcome {
 /// 観戦タイプ
 enum ViewingType {
   stadium,  // スタジアム観戦
-  dazn,     // DAZN配信視聴
+  streaming, // 配信視聴
 }
 
-/// HOME or AWAY（HOMEチーム側から見た開催区分）
+/// HOME or AWAY（My Club側から見た開催区分）
 enum HomeAway {
   home,  // HOME
   away,  // AWAY
@@ -32,13 +32,13 @@ class MatchResult extends HiveObject {
   @HiveField(0)
   DateTime matchDate;
 
-  /// ホームチーム名
+  /// My Club名
   @HiveField(1)
-  String homeTeam;
+  String myClub;
 
-  /// 対戦相手チーム名
+  /// 対戦相手名
   @HiveField(2)
-  String awayTeam;
+  String opponent;
 
   /// 試合結果のスコア（例: "3-2"、試合前は空文字列）
   @HiveField(3)
@@ -78,8 +78,8 @@ class MatchResult extends HiveObject {
 
   MatchResult({
     required this.matchDate,
-    required this.homeTeam,
-    required this.awayTeam,
+    required this.myClub,
+    required this.opponent,
     this.score = '',
     this.outcomeIndex = 3, // デフォルトはtbd
     this.viewingTypeIndex = 0, // デフォルトはstadium
@@ -125,8 +125,8 @@ class MatchResult extends HiveObject {
   factory MatchResult.fromJson(Map<String, dynamic> json) {
     return MatchResult(
       matchDate: DateTime.parse(json['matchDate'] as String),
-      homeTeam: json['homeTeam'] as String,
-      awayTeam: json['awayTeam'] as String,
+      myClub: json['myClub'] as String,
+      opponent: json['opponent'] as String,
       score: json['score'] as String? ?? '',
       outcomeIndex: _parseOutcome(json['outcome'] as String?),
       viewingTypeIndex: _parseViewingType(json['viewingType'] as String?),
@@ -148,8 +148,8 @@ class MatchResult extends HiveObject {
   Map<String, dynamic> toJson() {
     return {
       'matchDate': matchDate.toIso8601String(),
-      'homeTeam': homeTeam,
-      'awayTeam': awayTeam,
+      'myClub': myClub,
+      'opponent': opponent,
       'score': score,
       'outcome': outcome.name,
       'viewingType': viewingType.name,
@@ -215,8 +215,8 @@ class MatchResult extends HiveObject {
     switch (viewingType.toLowerCase()) {
       case 'stadium':
         return ViewingType.stadium.index;
-      case 'dazn':
-        return ViewingType.dazn.index;
+      case 'streaming':
+        return ViewingType.streaming.index;
       default:
         return ViewingType.stadium.index;
     }
@@ -228,8 +228,8 @@ class MatchResult extends HiveObject {
   /// 勝率計算に含めるかどうか（観戦は除外）
   bool get isCountedInWinRate => isFinished && outcome != MatchOutcome.watch;
 
-  /// ホームチームが勝ったかどうか
-  bool get isHomeWin => outcome == MatchOutcome.win;
+  /// My Clubが勝ったかどうか
+  bool get isMyClubWin => outcome == MatchOutcome.win;
 
   /// 得点者を時間順にソートして取得
   /// 得点時間が入力されているものを昇順で並べ、未入力のものを最後に配置
@@ -258,8 +258,8 @@ class MatchResult extends HiveObject {
   String toString() {
     final outcomeStr = outcome.name.toUpperCase();
     if (isFinished) {
-      return '$matchDate: $homeTeam vs $awayTeam ($score) - $outcomeStr';
+      return '$matchDate: $myClub vs $opponent ($score) - $outcomeStr';
     }
-    return '$matchDate: $homeTeam vs $awayTeam - $outcomeStr';
+    return '$matchDate: $myClub vs $opponent - $outcomeStr';
   }
 }

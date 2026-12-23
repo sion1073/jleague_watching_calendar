@@ -10,8 +10,8 @@ Season (シーズン)
 ├── year: int                       # シーズン年（検索・ソート用）
 └── matches: List<MatchResult>      # 試合結果のリスト
     ├── matchDate: DateTime         # 試合日
-    ├── homeTeam: String            # ホームチーム名
-    ├── awayTeam: String            # 対戦相手チーム名
+    ├── myClub: String              # My Club名
+    ├── opponent: String          # 対戦相手名
     ├── score: String               # スコア（例: "3-2"）
     ├── outcome: MatchOutcome       # 勝敗（win/lose/draw/tbd）
     ├── goalScorers: List<GoalScorer> # 得点者リスト
@@ -49,8 +49,8 @@ Season (シーズン)
 
 **フィールド:**
 - `matchDate`: 試合日
-- `homeTeam`: ホームチーム名
-- `awayTeam`: 対戦相手チーム名
+- `myClub`: My Club名
+- `opponent`: 対戦相手名
 - `score`: スコア（例: "3-2"、試合前は空文字列）
 - `outcome`: 勝敗（MatchOutcome enum）
 - `goalScorers`: 得点者のリスト
@@ -58,7 +58,7 @@ Season (シーズン)
 
 **主なプロパティ:**
 - `isFinished`: 試合が終了しているかどうか
-- `isHomeWin`: ホームチームが勝ったかどうか
+- `isMyClubWin`: My Clubが勝ったかどうか
 
 ### 3. GoalScorer（得点者）
 
@@ -147,8 +147,8 @@ final season = Season(
 // 試合を追加
 final match = MatchResult(
   matchDate: DateTime(2024, 3, 15),
-  homeTeam: 'FC東京',
-  awayTeam: '鹿島アントラーズ',
+  myClub: 'FC東京',
+  opponent: '鹿島アントラーズ',
   score: '3-2',
   outcomeIndex: MatchOutcome.win.index,
   goalScorers: [
@@ -202,7 +202,7 @@ final wonMatches = season.matches.where((match) {
 
 // 特定のチームとの試合を取得
 final kashinaMatches = season.matches.where((match) {
-  return match.awayTeam == '鹿島アントラーズ';
+  return match.opponent == '鹿島アントラーズ';
 }).toList();
 ```
 

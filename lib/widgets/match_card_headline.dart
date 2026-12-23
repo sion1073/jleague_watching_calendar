@@ -4,14 +4,14 @@ import '../models/match_result.dart';
 
 /// 試合リストの見出し（対戦カード＋開催日時）を中央揃えの2行で表示するウィジェット
 ///
-/// 1行目: HOMEチーム vs アウェイチーム
+/// 1行目: My Club vs 対戦相手
 /// 2行目: yyyy/MM/dd HH:mm HOME スタジアム（キックオフ時刻・HOME/AWAY・スタジアムは未入力なら省略）
 /// 3行目: シーズン名（[seasonName] 指定時のみ）
 class MatchCardHeadline extends StatelessWidget {
   final MatchResult match;
 
-  /// HOMEチーム名を表示するか（falseの場合は「vs アウェイチーム」のみ）
-  final bool showHomeTeam;
+  /// My Club名を表示するか（falseの場合は「vs 対戦相手」のみ）
+  final bool showMyClub;
 
   /// シーズン名（指定した場合のみ3行目に表示）
   final String? seasonName;
@@ -21,7 +21,7 @@ class MatchCardHeadline extends StatelessWidget {
   const MatchCardHeadline({
     super.key,
     required this.match,
-    this.showHomeTeam = true,
+    this.showMyClub = true,
     this.seasonName,
   });
 
@@ -43,9 +43,9 @@ class MatchCardHeadline extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
-          showHomeTeam
-              ? '${match.homeTeam} vs ${match.awayTeam}'
-              : 'vs ${match.awayTeam}',
+          showMyClub
+              ? '${match.myClub} vs ${match.opponent}'
+              : 'vs ${match.opponent}',
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
           textAlign: TextAlign.center,
         ),

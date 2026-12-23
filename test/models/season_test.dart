@@ -41,8 +41,8 @@ void main() {
 
       final match = MatchResult(
         matchDate: DateTime(2024, 3, 15),
-        homeTeam: 'FC東京',
-        awayTeam: '鹿島アントラーズ',
+        myClub: 'FC東京',
+        opponent: '鹿島アントラーズ',
         score: '3-2',
         outcomeIndex: MatchOutcome.win.index,
       );
@@ -50,7 +50,7 @@ void main() {
       season.matches.add(match);
 
       expect(season.matches.length, 1);
-      expect(season.matches.first.homeTeam, 'FC東京');
+      expect(season.matches.first.myClub, 'FC東京');
     });
 
     test('統計情報が正しく計算される', () {
@@ -60,22 +60,22 @@ void main() {
         matches: [
           MatchResult(
             matchDate: DateTime(2024, 3, 15),
-            homeTeam: 'FC東京',
-            awayTeam: '鹿島アントラーズ',
+            myClub: 'FC東京',
+            opponent: '鹿島アントラーズ',
             score: '3-2',
             outcomeIndex: MatchOutcome.win.index,
           ),
           MatchResult(
             matchDate: DateTime(2024, 3, 22),
-            homeTeam: 'FC東京',
-            awayTeam: '浦和レッズ',
+            myClub: 'FC東京',
+            opponent: '浦和レッズ',
             score: '1-1',
             outcomeIndex: MatchOutcome.draw.index,
           ),
           MatchResult(
             matchDate: DateTime(2024, 3, 29),
-            homeTeam: '川崎フロンターレ',
-            awayTeam: 'FC東京',
+            myClub: '川崎フロンターレ',
+            opponent: 'FC東京',
             score: '2-0',
             outcomeIndex: MatchOutcome.lose.index,
           ),
@@ -96,18 +96,18 @@ void main() {
         matches: [
           MatchResult(
             matchDate: DateTime(2024, 3, 29),
-            homeTeam: 'FC東京',
-            awayTeam: 'チームA',
+            myClub: 'FC東京',
+            opponent: 'チームA',
           ),
           MatchResult(
             matchDate: DateTime(2024, 3, 15),
-            homeTeam: 'FC東京',
-            awayTeam: 'チームB',
+            myClub: 'FC東京',
+            opponent: 'チームB',
           ),
           MatchResult(
             matchDate: DateTime(2024, 3, 22),
-            homeTeam: 'FC東京',
-            awayTeam: 'チームC',
+            myClub: 'FC東京',
+            opponent: 'チームC',
           ),
         ],
       );
@@ -124,14 +124,14 @@ void main() {
     test('試合結果を作成できる', () {
       final match = MatchResult(
         matchDate: DateTime(2024, 3, 15),
-        homeTeam: 'FC東京',
-        awayTeam: '鹿島アントラーズ',
+        myClub: 'FC東京',
+        opponent: '鹿島アントラーズ',
         score: '3-2',
         outcomeIndex: MatchOutcome.win.index,
       );
 
-      expect(match.homeTeam, 'FC東京');
-      expect(match.awayTeam, '鹿島アントラーズ');
+      expect(match.myClub, 'FC東京');
+      expect(match.opponent, '鹿島アントラーズ');
       expect(match.score, '3-2');
       expect(match.outcome, MatchOutcome.win);
       expect(match.isFinished, true);
@@ -140,8 +140,8 @@ void main() {
     test('得点者を追加できる', () {
       final match = MatchResult(
         matchDate: DateTime(2024, 3, 15),
-        homeTeam: 'FC東京',
-        awayTeam: '鹿島アントラーズ',
+        myClub: 'FC東京',
+        opponent: '鹿島アントラーズ',
         goalScorers: [
           GoalScorer(name: '田中太郎', team: 'FC東京'),
           GoalScorer(name: '佐藤次郎', team: 'FC東京'),
@@ -156,8 +156,8 @@ void main() {
     test('試合前の状態を正しく判定できる', () {
       final match = MatchResult(
         matchDate: DateTime(2024, 3, 15),
-        homeTeam: 'FC東京',
-        awayTeam: '鹿島アントラーズ',
+        myClub: 'FC東京',
+        opponent: '鹿島アントラーズ',
         outcomeIndex: MatchOutcome.tbd.index,
       );
 
@@ -174,8 +174,8 @@ void main() {
         matches: [
           MatchResult(
             matchDate: DateTime(2024, 3, 15),
-            homeTeam: 'FC東京',
-            awayTeam: '鹿島アントラーズ',
+            myClub: 'FC東京',
+            opponent: '鹿島アントラーズ',
             score: '3-2',
             outcomeIndex: MatchOutcome.win.index,
             goalScorers: [
@@ -195,7 +195,7 @@ void main() {
       expect(restored.name, season.name);
       expect(restored.year, season.year);
       expect(restored.matches.length, season.matches.length);
-      expect(restored.matches[0].homeTeam, season.matches[0].homeTeam);
+      expect(restored.matches[0].myClub, season.matches[0].myClub);
       expect(restored.matches[0].goalScorers.length, 1);
       expect(restored.matches[0].memo, 'テストメモ');
     });

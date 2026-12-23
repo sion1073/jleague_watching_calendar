@@ -27,9 +27,9 @@ class _SearchScreenState extends State<SearchScreen> {
 
   // フィルター条件
   String? _selectedSeasonKey;
-  String? _selectedHomeTeam;
+  String? _selectedMyClub;
   HomeAway? _selectedHomeAway;
-  String? _selectedAwayTeam;
+  String? _selectedOpponent;
   MatchOutcome? _selectedOutcome;
   ViewingType? _selectedViewingType;
 
@@ -86,7 +86,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (keyword.isNotEmpty) {
       // 得点者名を連結
       final goalScorerNames = match.goalScorers.map((g) => g.name).join(' ');
-      final matchText = '${match.homeTeam} ${match.awayTeam} ${match.memo} ${match.score} $goalScorerNames'
+      final matchText = '${match.myClub} ${match.opponent} ${match.memo} ${match.score} $goalScorerNames'
           .toLowerCase();
       if (!matchText.contains(keyword)) {
         return false;
@@ -98,8 +98,8 @@ class _SearchScreenState extends State<SearchScreen> {
       return false;
     }
 
-    // HOMEチームフィルター
-    if (_selectedHomeTeam != null && match.homeTeam != _selectedHomeTeam) {
+    // My Clubフィルター
+    if (_selectedMyClub != null && match.myClub != _selectedMyClub) {
       return false;
     }
 
@@ -109,16 +109,16 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     // 対戦相手フィルター
-    if (_selectedAwayTeam != null && match.awayTeam != _selectedAwayTeam) {
+    if (_selectedOpponent != null && match.opponent != _selectedOpponent) {
       return false;
     }
 
-    // その他チームフィルター（HOME・アウェイ両方を対象）
+    // その他チームフィルター（My Club・対戦相手の両方を対象）
     final otherQuery = _otherTeamController.text.trim();
     if (otherQuery.isNotEmpty) {
       final q = otherQuery.toLowerCase();
-      if (!match.homeTeam.toLowerCase().contains(q) &&
-          !match.awayTeam.toLowerCase().contains(q)) {
+      if (!match.myClub.toLowerCase().contains(q) &&
+          !match.opponent.toLowerCase().contains(q)) {
         return false;
       }
     }
@@ -136,13 +136,13 @@ class _SearchScreenState extends State<SearchScreen> {
     return true;
   }
 
-  /// 利用可能なHOMEチームリストを取得
-  List<String> _getAvailableHomeTeams() {
+  /// 利用可能なMy Clubリストを取得
+  List<String> _getAvailableMyClubs() {
     final teams = <String>{};
     for (final season in _seasonService.getAllSeasons()) {
       for (final match in season.matches) {
-        if (teamInfoByName.containsKey(match.homeTeam)) {
-          teams.add(match.homeTeam);
+        if (teamInfoByName.containsKey(match.myClub)) {
+          teams.add(match.myClub);
         }
       }
     }
@@ -150,12 +150,12 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   /// 利用可能な対戦相手リストを取得
-  List<String> _getAvailableAwayTeams() {
+  List<String> _getAvailableOpponents() {
     final teams = <String>{};
     for (final season in _seasonService.getAllSeasons()) {
       for (final match in season.matches) {
-        if (teamInfoByName.containsKey(match.awayTeam)) {
-          teams.add(match.awayTeam);
+        if (teamInfoByName.containsKey(match.opponent)) {
+          teams.add(match.opponent);
         }
       }
     }
@@ -184,8 +184,8 @@ class _SearchScreenState extends State<SearchScreen> {
     switch (type) {
       case ViewingType.stadium:
         return 'スタジアム観戦';
-      case ViewingType.dazn:
-        return 'DAZN配信';
+      case ViewingType.streaming:
+        return '配信';
     }
   }
 
@@ -222,9 +222,9 @@ class _SearchScreenState extends State<SearchScreen> {
       conditions.add('シーズン: ${season.name}');
     }
 
-    // HOMEチーム
-    if (_selectedHomeTeam != null) {
-      conditions.add('HOME: $_selectedHomeTeam');
+    // My Club
+    if (_selectedMyClub != null) {
+      conditions.add('My Club: $_selectedMyClub');
     }
 
     // HOME/AWAY
@@ -233,8 +233,8 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     // 対戦相手
-    if (_selectedAwayTeam != null) {
-      conditions.add('vs $_selectedAwayTeam');
+    if (_selectedOpponent != null) {
+      conditions.add('vs $_selectedOpponent');
     }
 
     // その他チーム
@@ -296,8 +296,8 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final seasons = _seasonService.getAllSeasons();
-    final homeTeams = _getAvailableHomeTeams();
-    final awayTeams = _getAvailableAwayTeams();
+    final myClubs = _getAvailableMyClubs();
+    final opponents = _getAvailableOpponents();
 
     return AppLayout(
       currentIndex: 2, // 検索
@@ -412,11 +412,11 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                       const SizedBox(height: 12),
 
-                      // HOMEチームフィルター
+                      // My Clubフィルター
                       DropdownButtonFormField<String>(
-                        initialValue: _selectedHomeTeam,
+                        initialValue: _selectedMyClub,
                         decoration: const InputDecoration(
-                          labelText: 'HOMEチーム',
+                          labelText: 'My Club',
                           border: OutlineInputBorder(),
                         ),
                         items: [
@@ -424,14 +424,14 @@ class _SearchScreenState extends State<SearchScreen> {
                             value: null,
                             child: Text('すべて'),
                           ),
-                          ...homeTeams.map((team) => DropdownMenuItem(
+                          ...myClubs.map((team) => DropdownMenuItem(
                                 value: team,
                                 child: Text(team),
                               )),
                         ],
                         onChanged: (value) {
                           setState(() {
-                            _selectedHomeTeam = value;
+                            _selectedMyClub = value;
                           });
                         },
                       ),
@@ -462,11 +462,11 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                       const SizedBox(height: 12),
 
-                      // アウェイチームフィルター
+                      // 対戦相手フィルター
                       DropdownButtonFormField<String>(
-                        initialValue: _selectedAwayTeam,
+                        initialValue: _selectedOpponent,
                         decoration: const InputDecoration(
-                          labelText: 'アウェイチーム',
+                          labelText: '対戦相手',
                           border: OutlineInputBorder(),
                         ),
                         items: [
@@ -474,25 +474,25 @@ class _SearchScreenState extends State<SearchScreen> {
                             value: null,
                             child: Text('すべて'),
                           ),
-                          ...awayTeams.map((team) => DropdownMenuItem(
+                          ...opponents.map((team) => DropdownMenuItem(
                                 value: team,
                                 child: Text(team),
                               )),
                         ],
                         onChanged: (value) {
                           setState(() {
-                            _selectedAwayTeam = value;
+                            _selectedOpponent = value;
                           });
                         },
                       ),
                       const SizedBox(height: 12),
 
-                      // その他チームフィルター（HOME・アウェイ両方を対象に部分一致検索）
+                      // その他チームフィルター（My Club・対戦相手の両方を対象に部分一致検索）
                       TextField(
                         controller: _otherTeamController,
                         decoration: const InputDecoration(
                           labelText: 'その他チーム',
-                          hintText: 'HOME・アウェイ両方を部分一致で検索',
+                          hintText: 'My Club・対戦相手の両方を部分一致で検索',
                           border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.search),
                         ),

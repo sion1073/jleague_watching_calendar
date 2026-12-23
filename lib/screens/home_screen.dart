@@ -116,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${match.homeTeam} vs ${match.awayTeam}',
+                      '${match.myClub} vs ${match.opponent}',
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,

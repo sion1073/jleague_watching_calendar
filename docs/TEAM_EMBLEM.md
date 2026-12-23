@@ -83,7 +83,7 @@ const List<TeamInfo> allTeamInfoList = [
 | `j1Teams` | J1所属チームの名前リスト |
 | `j2Teams` | J2所属チームの名前リスト |
 | `j3Teams` | J3所属チームの名前リスト |
-| `homeTeams` | HOMEチームのデフォルト候補（`national`） |
+| `defaultMyClubs` | My Clubのデフォルト候補（`national`） |
 | `allOpponentTeams` | 対戦相手の全候補（`national` 以外 + `'その他'`） |
 | `teamInfoByName` | チーム名 → `TeamInfo` の高速ルックアップ用 Map |
 
