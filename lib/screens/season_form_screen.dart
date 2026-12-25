@@ -1,211 +1,168 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
 import '../models/season.dart';
-import '../services/season_service.dart';
+import '../navigation.dart';
+import '../services/season_store.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_page.dart';
+import '../widgets/buttons.dart';
+import '../widgets/form_fields.dart';
+import 'not_found_screen.dart';
 
-/// シーズン登録・編集画面
-///
-/// 新規登録モード: season = null
-/// 編集モード: season != null
+/// シーズンの追加・編集・削除
 class SeasonFormScreen extends StatefulWidget {
-  final Season? season; // 編集時は既存のSeasonを渡す
+  /// 編集するシーズン。追加の場合は null
+  final int? seasonKey;
+  final bool isNew;
 
-  const SeasonFormScreen({super.key, this.season});
+  /// 削除した後に表示する画面
+  final String afterDeletePath;
+
+  const SeasonFormScreen.create({super.key})
+      : seasonKey = null,
+        isNew = true,
+        afterDeletePath = '/seasons';
+
+  const SeasonFormScreen.edit({
+    super.key,
+    required this.seasonKey,
+    required this.afterDeletePath,
+  }) : isNew = false;
 
   @override
   State<SeasonFormScreen> createState() => _SeasonFormScreenState();
 }
 
 class _SeasonFormScreenState extends State<SeasonFormScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _seasonService = SeasonService();
+  final _name = TextEditingController();
+  final _year = TextEditingController();
+  Season? _season;
+  String? _path;
+  String _initial = '';
+  String? _nameError;
+  String? _yearError;
 
-  late TextEditingController _nameController;
-  late TextEditingController _yearController;
+  /// 保存・削除が済んだら、離れる時の確認を出さない
+  bool _done = false;
+
+  String get _snapshot => '${_name.text}\n${_year.text}';
 
   @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.season?.name ?? '');
-    _yearController = TextEditingController(
-      text: widget.season?.year.toString() ?? DateTime.now().year.toString(),
-    );
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_path != null) return;
+    _path = GoRouterState.of(context).matchedLocation;
+    _season = SeasonStore.of(context).seasonByKey(widget.seasonKey);
+    _name.text = _season?.name ?? '';
+    _year.text = '${_season?.year ?? DateTime.now().year}';
+    _initial = _snapshot;
+    formGuard.register(_path!, () => !_done && _snapshot != _initial);
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _yearController.dispose();
+    if (_path != null) formGuard.unregister(_path!);
+    _name.dispose();
+    _year.dispose();
     super.dispose();
   }
 
-  /// シーズンを保存
-  Future<void> _saveSeason() async {
-    if (!_formKey.currentState!.validate()) {
+  Future<void> _save() async {
+    if (_done) return;
+    final name = _name.text.trim();
+    final year = int.tryParse(_year.text.trim());
+    setState(() {
+      _nameError = name.isEmpty ? 'シーズン名を入力してください' : null;
+      _yearError = year == null || year < 1900 || year > 2100
+          ? '1900年から2100年の範囲で入力してください'
+          : null;
+    });
+    if (_nameError != null || _yearError != null) return;
+
+    final store = SeasonStore.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final season = _season;
+    if (season != null && !season.isInBox) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('このシーズンは削除されたため保存できません')),
+      );
       return;
     }
-
-    try {
-      final name = _nameController.text.trim();
-      final year = int.parse(_yearController.text.trim());
-
-      if (widget.season == null) {
-        // 新規登録
-        final newSeason = Season(name: name, year: year);
-        await _seasonService.addSeason(newSeason);
-
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('シーズンを追加しました')),
-        );
-      } else {
-        // 編集
-        widget.season!.name = name;
-        widget.season!.year = year;
-        await widget.season!.save();
-
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('シーズンを更新しました')),
-        );
-      }
-
-      if (mounted) {
-        Navigator.of(context).pop(true); // 保存成功を通知
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存に失敗しました: $e')),
-        );
-      }
+    _done = true;
+    if (season == null) {
+      await store.service.addSeason(Season(name: name, year: year!));
+    } else {
+      season.name = name;
+      season.year = year!;
+      await season.save();
     }
-  }
-
-  /// シーズンを削除
-  Future<void> _deleteSeason() async {
-    if (widget.season == null) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('シーズンを削除'),
-        content: Text(
-          '「${widget.season!.name}」を削除しますか？\n'
-          'このシーズンに登録されている${widget.season!.matches.length}試合も削除されます。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('キャンセル'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('削除'),
-          ),
-        ],
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(season == null ? 'シーズンを追加しました' : 'シーズンを更新しました'),
       ),
     );
+    router.pop();
+  }
 
-    if (confirmed == true) {
-      try {
-        await widget.season!.delete();
-
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('シーズンを削除しました')),
-        );
-        Navigator.of(context).pop(true); // 削除成功を通知
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('削除に失敗しました: $e')),
-          );
-        }
-      }
-    }
+  Future<void> _delete() async {
+    final season = _season!;
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final confirmed = await confirmDialog(
+      context,
+      title: 'シーズンを削除',
+      message: '「${season.name}」を削除します。\n'
+          'このシーズンに登録されている${season.matches.length}試合も削除されます。'
+          'この操作は取り消せません。',
+      confirmLabel: '削除',
+      danger: true,
+    );
+    if (!confirmed || !season.isInBox) return;
+    _done = true;
+    await season.delete();
+    messenger.showSnackBar(const SnackBar(content: Text('シーズンを削除しました')));
+    router.go(widget.afterDeletePath);
   }
 
   @override
   Widget build(BuildContext context) {
-    final isEditMode = widget.season != null;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isEditMode ? 'シーズンを編集' : '新しいシーズン'),
-        actions: isEditMode
-            ? [
-                IconButton(
-                  icon: const Icon(Icons.delete),
-                  tooltip: '削除',
-                  onPressed: _deleteSeason,
-                ),
-              ]
-            : null,
+    if (!widget.isNew && _season == null) {
+      return const NotFoundScreen('シーズンが見つかりません');
+    }
+    return AppPage(
+      kicker: widget.isNew ? 'NEW SEASON' : 'EDIT SEASON',
+      title: widget.isNew ? 'シーズンを追加' : 'シーズンを編集',
+      showBack: true,
+      maxWidth: 640,
+      trailing: widget.isNew
+          ? null
+          : SmallButton('削除', color: AppColors.danger, onPressed: _delete),
+      bottomBar: PillButton(
+        widget.isNew ? '登録する' : '更新する',
+        onPressed: _save,
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16.0),
-          children: [
-            // シーズン名
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'シーズン名',
-                hintText: '例: 2026シーズン、2026 J1リーグ',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'シーズン名を入力してください';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // 年度
-            TextFormField(
-              controller: _yearController,
-              decoration: const InputDecoration(
-                labelText: '年度',
-                hintText: '例: 2026',
-                border: OutlineInputBorder(),
-              ),
-              keyboardType: TextInputType.number,
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return '年度を入力してください';
-                }
-                final year = int.tryParse(value.trim());
-                if (year == null) {
-                  return '有効な年度を入力してください';
-                }
-                if (year < 1900 || year > 2100) {
-                  return '1900年から2100年の範囲で入力してください';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 24),
-
-            // 保存ボタン
-            FilledButton.icon(
-              onPressed: _saveSeason,
-              icon: const Icon(Icons.save),
-              label: Text(isEditMode ? '更新' : '追加'),
-            ),
-            const SizedBox(height: 8),
-
-            // キャンセルボタン
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('キャンセル'),
-            ),
-          ],
+      children: [
+        FieldBlock(
+          label: 'シーズン名',
+          child: AppTextField(
+            controller: _name,
+            hint: '例: 明治安田J1リーグ 2026/27',
+            error: _nameError,
+          ),
         ),
-      ),
+        FieldBlock(
+          label: '年度',
+          helper: 'シーズン名に年号がない場合や、試合がない間の並び順に使います',
+          child: AppTextField(
+            controller: _year,
+            hint: '例: 2027',
+            digitsOnly: true,
+            error: _yearError,
+          ),
+        ),
+      ],
     );
   }
 }

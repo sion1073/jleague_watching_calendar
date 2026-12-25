@@ -1,1072 +1,794 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import '../models/season.dart';
-import '../models/match_result.dart';
+
+import '../constants/team_constants.dart';
+import '../domain/format.dart';
+import '../domain/match_queries.dart';
 import '../models/goal_scorer.dart';
 import '../models/match_highlight.dart';
-import '../services/season_service.dart';
-import '../services/preferences_service.dart';
+import '../models/match_result.dart';
+import '../models/season.dart';
+import '../navigation.dart';
 import '../services/app_settings.dart';
-import '../constants/team_constants.dart';
+import '../services/season_store.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_page.dart';
+import '../widgets/buttons.dart';
+import '../widgets/form_fields.dart';
+import '../widgets/panels.dart';
+import 'not_found_screen.dart';
 
-/// 予定登録・編集画面
-///
-/// 試合の新規登録または既存試合の編集を行います。
+const String _other = 'その他';
+
+/// 得点者のチーム。My Club・対戦相手の変更に追従させるため側で持つ
+enum _Side { mine, theirs, custom }
+
+class _ScorerRow {
+  final TextEditingController name;
+  final TextEditingController minute;
+  _Side side;
+
+  /// どちらのチーム名とも一致しない登録済みの値
+  final String customTeam;
+
+  _ScorerRow({
+    String name = '',
+    int? minute,
+    this.side = _Side.mine,
+    this.customTeam = '',
+  })  : name = TextEditingController(text: name),
+        minute = TextEditingController(text: minute?.toString() ?? '');
+
+  void dispose() {
+    name.dispose();
+    minute.dispose();
+  }
+}
+
+/// 試合の追加・編集
 class MatchFormScreen extends StatefulWidget {
-  final Season season;
-  final MatchResult? match;
+  /// 編集する試合。追加の場合は null
+  final int? editSeasonKey;
+  final int? editIndex;
+
+  /// 追加時の初期シーズン（シーズン詳細から開いた場合）
+  final int? initialSeasonKey;
+
+  /// 追加時の初期 My Club（チーム詳細から開いた場合）
+  final String? initialMyClub;
+
+  /// 開いた元の一覧のパス（ホームは空文字）
+  final String listPath;
 
   const MatchFormScreen({
     super.key,
-    required this.season,
-    this.match,
+    required this.listPath,
+    this.editSeasonKey,
+    this.editIndex,
+    this.initialSeasonKey,
+    this.initialMyClub,
   });
+
+  bool get isEdit => editSeasonKey != null;
 
   @override
   State<MatchFormScreen> createState() => _MatchFormScreenState();
 }
 
 class _MatchFormScreenState extends State<MatchFormScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _seasonService = SeasonService();
-  final _preferencesService = PreferencesService();
+  final _stadium = TextEditingController();
+  final _myClubOther = TextEditingController();
+  final _opponentOther = TextEditingController();
+  final _myScore = TextEditingController();
+  final _opponentScore = TextEditingController();
+  final _memo = TextEditingController();
+  final _highlightUrl = TextEditingController();
+  final List<_ScorerRow> _scorers = [];
 
-  // コントローラー
-  late TextEditingController _dateController;
-  late TextEditingController _kickoffTimeController;
-  late TextEditingController _stadiumController;
-  late TextEditingController _myClubScoreController;
-  late TextEditingController _opponentScoreController;
-  late TextEditingController _opponentOtherController;
-  late TextEditingController _myClubOtherController;
-  late TextEditingController _memoController;
-  late TextEditingController _highlightUrlController;
-  late TextEditingController _highlightTitleController;
+  String? _path;
+  String _initial = '';
+  bool _done = false;
 
-  // 状態
-  late Season _selectedSeason;
-  late DateTime _selectedDate;
-  TimeOfDay? _selectedKickoffTime; // 非必須
-  HomeAway? _selectedHomeAway; // 非必須
-  late MatchOutcome _selectedOutcome;
-  late ViewingType _selectedViewingType;
-  late List<GoalScorer> _goalScorers;
-  List<Season> _availableSeasons = [];
-  List<String> _availableMyClubs = [];
+  /// 編集前のシーズンと試合（削除後に再構築されても保持する）
+  Season? _originalSeason;
+  MatchResult? _original;
 
-  // チーム選択
-  String? _selectedMyClub;
-  String? _selectedOpponent;
+  /// null は「まだ保存していない新しいシーズン」
+  Season? _season;
+  List<Season> _seasonOptions = [];
 
-  bool get _isMyClubOther => _selectedMyClub == 'その他';
-  bool get _isOpponentOther => _selectedOpponent == 'その他';
-
-  bool _isLoading = false;
-  bool _isEditMode = false;
+  /// このフォームで作り、まだ保存していないシーズン
+  final Set<Season> _newSeasons = {};
+  late DateTime _date;
+  TimeOfDay? _kickoff;
+  HomeAway? _homeAway;
+  String? _myClub;
+  String? _opponent;
+  MatchOutcome _outcome = MatchOutcome.tbd;
+  ViewingType _viewing = ViewingType.stadium;
+  final Map<String, String> _errors = {};
 
   @override
-  void initState() {
-    super.initState();
-    _isEditMode = widget.match != null;
-
-    // 初期値を設定
-    _selectedSeason = widget.season;
-    _selectedDate = widget.match?.matchDate ?? DateTime.now();
-    _selectedOutcome = widget.match?.outcome ?? MatchOutcome.tbd;
-    _selectedViewingType = widget.match?.viewingType ?? ViewingType.stadium;
-    _goalScorers = widget.match?.goalScorers.toList() ?? [];
-
-    // コントローラーの初期化
-    final dateFormatter = DateFormat('yyyy/MM/dd');
-    _dateController = TextEditingController(text: dateFormatter.format(_selectedDate));
-
-    // キックオフ時刻（"HH:mm" 形式で保存されている。未入力はnull）
-    _selectedKickoffTime = _parseKickoffTime(widget.match?.kickoffTime);
-    _kickoffTimeController = TextEditingController(
-      text: _selectedKickoffTime != null
-          ? _formatKickoffTime(_selectedKickoffTime!)
-          : '',
-    );
-
-    // HOME/AWAY・スタジアム（いずれも未入力はnull）
-    _selectedHomeAway = widget.match?.homeAway;
-    _stadiumController = TextEditingController(text: widget.match?.stadium ?? '');
-
-    // スコアを分解
-    final scoreParts = _parseScore(widget.match?.score ?? '');
-    _myClubScoreController = TextEditingController(text: scoreParts[0]);
-    _opponentScoreController = TextEditingController(text: scoreParts[1]);
-
-    _memoController = TextEditingController(text: widget.match?.memo ?? '');
-    _opponentOtherController = TextEditingController();
-    _myClubOtherController = TextEditingController();
-
-    // ハイライトの初期化
-    final highlight = widget.match?.highlight;
-    _highlightUrlController = TextEditingController(text: highlight?.url ?? '');
-    _highlightTitleController = TextEditingController(text: highlight?.title ?? 'ハイライト');
-
-    // 利用可能なシーズンとMy Clubを取得
-    _loadSettings();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_path != null) return;
+    _path = GoRouterState.of(context).matchedLocation;
+    _initialize(SeasonStore.of(context), AppSettings.of(context));
+    _initial = _snapshot();
+    formGuard.register(_path!, () => !_done && _snapshot() != _initial);
   }
 
-  @override
-  void dispose() {
-    _dateController.dispose();
-    _kickoffTimeController.dispose();
-    _stadiumController.dispose();
-    _myClubScoreController.dispose();
-    _opponentScoreController.dispose();
-    _opponentOtherController.dispose();
-    _myClubOtherController.dispose();
-    _memoController.dispose();
-    _highlightUrlController.dispose();
-    _highlightTitleController.dispose();
-    super.dispose();
-  }
+  void _initialize(SeasonStore store, AppSettings settings) {
+    final seasons = store.seasons;
+    _seasonOptions = [
+      ...listedSeasons(seasons),
+      ...seasons.where((s) => s.name == japanSeasonName),
+    ];
 
-  /// シーズンとMy Club設定を読み込む
-  Future<void> _loadSettings() async {
-    try {
-      final seasons = _seasonService.getSeasonsOrderedByYear(ascending: false);
-      final myClubs = await _preferencesService.getMyClubs();
-
-      // チーム選択の初期値
-      final myClub = widget.match?.myClub;
-      final opponent = widget.match?.opponent;
-
-      // My Clubの初期値（リストに存在する場合のみ設定）
-      String? selectedMyClub;
-      String myClubOtherText = '';
-      if (myClub != null) {
-        if (myClubs.contains(myClub)) {
-          selectedMyClub = myClub;
-        } else if (myClub.isNotEmpty && myClubs.contains('その他')) {
-          selectedMyClub = 'その他';
-          myClubOtherText = myClub;
-        }
-      }
-
-      // 対戦相手の初期値
-      String? selectedOpponent;
-      String opponentOtherText = '';
-      if (opponent != null) {
-        if (allOpponentTeams.contains(opponent)) {
-          selectedOpponent = opponent;
-        } else if (opponent.isNotEmpty) {
-          // 定義済みリストにない場合は「その他」として扱い、実際の名前をテキストフィールドに設定
-          selectedOpponent = 'その他';
-          opponentOtherText = opponent;
-        }
-      }
-
-      setState(() {
-        _availableSeasons = seasons;
-        _availableMyClubs = myClubs;
-        _selectedMyClub = selectedMyClub;
-        _myClubOtherController.text = myClubOtherText;
-        _selectedOpponent = selectedOpponent;
-        _opponentOtherController.text = opponentOtherText;
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('設定の読み込みに失敗しました: $e')),
-        );
-      }
-    }
-  }
-
-  /// スコアを分解（"3-2" -> ["3", "2"]）
-  List<String> _parseScore(String score) {
-    if (score.isEmpty) return ['', ''];
-    final parts = score.split('-');
-    if (parts.length == 2) {
-      return [parts[0].trim(), parts[1].trim()];
-    }
-    return ['', ''];
-  }
-
-  /// 日付ピッカーを表示
-  Future<void> _selectDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-
-    if (picked != null && picked != _selectedDate) {
-      setState(() {
-        _selectedDate = picked;
-        final dateFormatter = DateFormat('yyyy/MM/dd');
-        _dateController.text = dateFormatter.format(picked);
-      });
-    }
-  }
-
-  /// "HH:mm" 形式の文字列をTimeOfDayに変換（不正値・空はnull）
-  TimeOfDay? _parseKickoffTime(String? value) {
-    if (value == null) return null;
-    final parts = value.split(':');
-    if (parts.length != 2) return null;
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-    if (hour == null || minute == null) return null;
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-    return TimeOfDay(hour: hour, minute: minute);
-  }
-
-  /// TimeOfDayを "HH:mm" 形式の文字列に変換
-  String _formatKickoffTime(TimeOfDay time) {
-    final hh = time.hour.toString().padLeft(2, '0');
-    final mm = time.minute.toString().padLeft(2, '0');
-    return '$hh:$mm';
-  }
-
-  /// キックオフ時刻ピッカーを表示
-  Future<void> _selectKickoffTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _selectedKickoffTime ?? const TimeOfDay(hour: 14, minute: 0),
-      builder: (context, child) {
-        // 24時間表記で表示
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-          child: child!,
-        );
-      },
-    );
-
-    if (picked != null) {
-      setState(() {
-        _selectedKickoffTime = picked;
-        _kickoffTimeController.text = _formatKickoffTime(picked);
-      });
-    }
-  }
-
-  /// キックオフ時刻をクリア
-  void _clearKickoffTime() {
-    setState(() {
-      _selectedKickoffTime = null;
-      _kickoffTimeController.clear();
-    });
-  }
-
-  /// 選択リーグに基づいて対戦相手チームリストを生成
-  ///
-  /// 所属リーグは設定画面で変更した昇降格（[AppSettings.divisionOf]）を反映する。
-  List<String> _getAvailableOpponents(AppSettings settings) {
-    final teams = <String>{};
-    for (final team in allTeamInfoList) {
-      if (settings.selectedLeagues.contains(settings.divisionOf(team).toLowerCase())) {
-        teams.add(team.name);
-      }
-    }
-    // その他は常に含める
-    teams.add('その他');
-    final sorted = teams.toList()..sort();
-    return sorted;
-  }
-
-  /// 得点者のチーム選択肢を取得
-  /// My Clubと対戦相手が両方選択されている場合はその2つのみ、
-  /// そうでない場合は引数のチームリストから選択できるようにする
-  List<String> _getGoalScorerTeamOptions(List<String> availableTeams) {
-    if (_selectedMyClub != null && _selectedOpponent != null) {
-      final myClubDisplay = _isMyClubOther
-          ? (_myClubOtherController.text.trim().isNotEmpty
-              ? _myClubOtherController.text.trim()
-              : 'その他')
-          : _selectedMyClub!;
-      final opponentDisplay = _isOpponentOther
-          ? (_opponentOtherController.text.trim().isNotEmpty
-              ? _opponentOtherController.text.trim()
-              : 'その他')
-          : _selectedOpponent!;
-      return [myClubDisplay, opponentDisplay];
-    }
-    return availableTeams;
-  }
-
-  /// 得点者を追加するダイアログを表示
-  Future<void> _showAddGoalScorerDialog(List<String> availableOpponents) async {
-    final nameController = TextEditingController();
-    final minuteController = TextEditingController();
-    String? selectedTeam;
-
-    // 得点者のチーム選択肢を取得
-    final teamOptions = _getGoalScorerTeamOptions(availableOpponents);
-
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('得点者を追加'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: '得点者名',
-                    hintText: '例: 田中',
-                  ),
-                  autofocus: true,
-                ),
-                const SizedBox(height: 16),
-                InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'チーム名',
-                    border: OutlineInputBorder(),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: selectedTeam,
-                      isExpanded: true,
-                      hint: const Text('チーム名を選択'),
-                      items: teamOptions.map((team) {
-                        return DropdownMenuItem(
-                          value: team,
-                          child: Text(team),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        setDialogState(() {
-                          selectedTeam = value;
-                        });
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: minuteController,
-                  decoration: const InputDecoration(
-                    labelText: '得点時間（分）',
-                    hintText: '例: 45（未入力も可）',
-                    suffixText: '分',
-                  ),
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('キャンセル'),
-            ),
-            TextButton(
-              onPressed: () {
-                if (nameController.text.trim().isEmpty ||
-                    selectedTeam == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('名前とチーム名を入力してください')),
-                  );
-                  return;
-                }
-                Navigator.pop(context, true);
-              },
-              child: const Text('追加'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (result == true && selectedTeam != null) {
-      final minuteText = minuteController.text.trim();
-      final minute = minuteText.isEmpty ? null : int.tryParse(minuteText);
-
-      setState(() {
-        _goalScorers.add(GoalScorer(
-          name: nameController.text.trim().replaceAll('　', ' '),
-          team: selectedTeam!,
-          minuteScored: minute,
-        ));
-      });
-    }
-
-    nameController.dispose();
-    minuteController.dispose();
-  }
-
-  /// 得点者を削除
-  void _removeGoalScorer(int index) {
-    setState(() {
-      _goalScorers.removeAt(index);
-    });
-  }
-
-  /// 勝敗の日本語表記を取得
-  String _getOutcomeLabel(MatchOutcome outcome) {
-    switch (outcome) {
-      case MatchOutcome.win:
-        return '勝利';
-      case MatchOutcome.lose:
-        return '敗北';
-      case MatchOutcome.draw:
-        return '引き分け';
-      case MatchOutcome.watch:
-        return '観戦';
-      case MatchOutcome.tbd:
-        return '未定';
-    }
-  }
-
-  /// 観戦タイプの日本語表記を取得
-  String _getViewingTypeLabel(ViewingType viewingType) {
-    switch (viewingType) {
-      case ViewingType.stadium:
-        return 'スタジアム';
-      case ViewingType.streaming:
-        return '配信';
-    }
-  }
-
-  /// 保存処理
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) {
+    if (widget.isEdit) {
+      final season = store.seasonByKey(widget.editSeasonKey);
+      final index = widget.editIndex ?? -1;
+      if (season == null || index < 0 || index >= season.matches.length) return;
+      _originalSeason = season;
+      _season = season;
+      _original = season.matches[index];
+      _load(_original!);
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      // スコアを組み立て
-      final myClubScore = _myClubScoreController.text.trim();
-      final opponentScore = _opponentScoreController.text.trim();
-      final score = (myClubScore.isNotEmpty && opponentScore.isNotEmpty)
-          ? '$myClubScore-$opponentScore'
-          : '';
-
-      // ハイライト情報を作成
-      MatchHighlight? highlight;
-      final highlightUrl = _highlightUrlController.text.trim();
-      if (highlightUrl.isNotEmpty) {
-        final highlightTitle = _highlightTitleController.text.trim();
-        highlight = MatchHighlight(
-          url: highlightUrl,
-          title: highlightTitle.isNotEmpty ? highlightTitle : 'ハイライト',
-        );
-      }
-
-      // キックオフ時刻（未入力はnull）
-      final kickoffTime = _selectedKickoffTime != null
-          ? _formatKickoffTime(_selectedKickoffTime!)
-          : null;
-
-      // スタジアム（未入力はnull）
-      final stadiumText = _stadiumController.text.trim();
-      final stadium = stadiumText.isEmpty ? null : stadiumText;
-
-      if (_isEditMode) {
-        // 編集モード: 既存の試合を更新
-        widget.match!.matchDate = _selectedDate;
-        widget.match!.myClub = _isMyClubOther
-            ? _myClubOtherController.text.trim()
-            : (_selectedMyClub ?? '');
-        widget.match!.opponent = _isOpponentOther
-            ? _opponentOtherController.text.trim()
-            : (_selectedOpponent ?? '');
-        widget.match!.score = score;
-        widget.match!.outcome = _selectedOutcome;
-        widget.match!.viewingType = _selectedViewingType;
-        widget.match!.goalScorers.clear();
-        widget.match!.goalScorers.addAll(_goalScorers);
-        widget.match!.memo = _memoController.text.trim();
-        widget.match!.highlight = highlight;
-        widget.match!.kickoffTime = kickoffTime;
-        widget.match!.homeAway = _selectedHomeAway;
-        widget.match!.stadium = stadium;
-
-        // シーズンが変更された場合の処理
-        if (_selectedSeason.key != widget.season.key) {
-          // 元のシーズンから削除
-          widget.season.removeMatch(widget.match!);
-          // 新しいシーズンに追加
-          _selectedSeason.addMatch(widget.match!);
-        } else {
-          // 同じシーズンの場合は保存のみ
-          await widget.season.save();
-        }
-      } else {
-        // 新規登録モード
-        final newMatch = MatchResult(
-          matchDate: _selectedDate,
-          myClub: _isMyClubOther
-              ? _myClubOtherController.text.trim()
-              : (_selectedMyClub ?? ''),
-          opponent: _isOpponentOther
-              ? _opponentOtherController.text.trim()
-              : (_selectedOpponent ?? ''),
-          score: score,
-          outcomeIndex: _selectedOutcome.index,
-          viewingTypeIndex: _selectedViewingType.index,
-          goalScorers: _goalScorers,
-          memo: _memoController.text.trim(),
-          highlight: highlight,
-          kickoffTime: kickoffTime,
-          homeAwayIndex: _selectedHomeAway?.index,
-          stadium: stadium,
-        );
-
-        _selectedSeason.addMatch(newMatch);
-      }
-
-      // 保存成功時のみ画面遷移
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        Navigator.pop(context, true);
-      }
-    } catch (e, stackTrace) {
-      print('Save error: $e');
-      print('Stacktrace: $stackTrace');
-
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存に失敗しました: $e')),
-        );
-      }
+    _myClub = widget.initialMyClub;
+    final preset = store.seasonByKey(widget.initialSeasonKey);
+    if (preset != null) {
+      _season = preset;
+      _date = defaultMatchDate(preset, appClock());
+      if (settings.myClubs.length == 1) _myClub ??= settings.myClubs.first;
+    } else {
+      // ホーム・チーム詳細から追加する場合
+      _myClub ??= settings.myClubs.first;
+      _date = dateOnly(appClock());
+      _season = _defaultSeason(seasons, _myClub!);
     }
   }
 
-  /// キャンセル処理
-  void _cancel() {
-    Navigator.pop(context, false);
+  /// 日本代表なら日本代表シーズン、それ以外は一番新しいシーズン
+  Season _defaultSeason(List<Season> seasons, String myClub) {
+    if (myClub == '日本') {
+      for (final season in seasons) {
+        if (season.name == japanSeasonName) return season;
+      }
+      final created = Season(name: japanSeasonName, year: 2100);
+      _newSeasons.add(created);
+      _seasonOptions.add(created);
+      return created;
+    }
+    final listed = listedSeasons(seasons);
+    if (listed.isNotEmpty) return listed.first;
+    final year = appClock().year;
+    final created = Season(name: '$yearシーズン', year: year);
+    _newSeasons.add(created);
+    _seasonOptions.insert(0, created);
+    return created;
   }
 
-  /// 試合を削除
-  Future<void> _deleteMatch() async {
-    if (!_isEditMode || widget.match == null) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('試合記録を削除'),
-        content: Text(
-          '「${widget.match!.myClub} vs ${widget.match!.opponent}」の試合記録を削除しますか？',
+  void _load(MatchResult match) {
+    _date = match.matchDate;
+    final time = match.kickoffTime?.split(':');
+    if (time != null && time.length == 2) {
+      final hour = int.tryParse(time[0]);
+      final minute = int.tryParse(time[1]);
+      if (hour != null && minute != null) {
+        _kickoff = TimeOfDay(hour: hour, minute: minute);
+      }
+    }
+    _homeAway = match.homeAway;
+    _stadium.text = match.stadium ?? '';
+    _myClub = match.myClub.isEmpty ? null : match.myClub;
+    if (match.opponent.isNotEmpty) {
+      if (allOpponentTeams.contains(match.opponent)) {
+        _opponent = match.opponent;
+      } else {
+        _opponent = _other;
+        _opponentOther.text = match.opponent;
+      }
+    }
+    final score = match.score.split('-');
+    if (score.length == 2) {
+      _myScore.text = score[0].trim();
+      _opponentScore.text = score[1].trim();
+    }
+    _outcome = match.outcome;
+    _viewing = match.viewingType;
+    _memo.text = match.memo;
+    _highlightUrl.text = match.highlight?.url ?? '';
+    for (final scorer in match.goalScorers) {
+      final side = scorer.team == match.myClub
+          ? _Side.mine
+          : scorer.team == match.opponent
+              ? _Side.theirs
+              : _Side.custom;
+      _scorers.add(
+        _ScorerRow(
+          name: scorer.name,
+          minute: scorer.minuteScored,
+          side: side,
+          customTeam: scorer.team,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('キャンセル'),
+      );
+    }
+  }
+
+  String _snapshot() => jsonEncode([
+        _season?.name,
+        _date.toIso8601String(),
+        _kickoff?.hour,
+        _kickoff?.minute,
+        _homeAway?.index,
+        _stadium.text,
+        _myClub,
+        _myClubOther.text,
+        _opponent,
+        _opponentOther.text,
+        _myScore.text,
+        _opponentScore.text,
+        _outcome.index,
+        _viewing.index,
+        _memo.text,
+        _highlightUrl.text,
+        for (final row in _scorers)
+          [row.name.text, row.minute.text, row.side.index],
+      ]);
+
+  @override
+  void dispose() {
+    if (_path != null) formGuard.unregister(_path!);
+    for (final controller in [
+      _stadium,
+      _myClubOther,
+      _opponentOther,
+      _myScore,
+      _opponentScore,
+      _memo,
+      _highlightUrl,
+    ]) {
+      controller.dispose();
+    }
+    for (final row in _scorers) {
+      row.dispose();
+    }
+    super.dispose();
+  }
+
+  String get _myClubName => _myClub == _other && _myClubOther.text.trim().isNotEmpty
+      ? _myClubOther.text.trim()
+      : (_myClub ?? 'My Club');
+
+  String get _opponentName =>
+      _opponent == _other && _opponentOther.text.trim().isNotEmpty
+          ? _opponentOther.text.trim()
+          : (_opponent ?? '対戦相手');
+
+  String _teamOf(_ScorerRow row) => switch (row.side) {
+        _Side.mine => _myClubName,
+        _Side.theirs => _opponentName,
+        _Side.custom => row.customTeam,
+      };
+
+  // ------------------------------------------------------------ 操作
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) setState(() => _date = picked);
+  }
+
+  Future<void> _pickKickoff() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _kickoff ?? const TimeOfDay(hour: 14, minute: 0),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked != null) setState(() => _kickoff = picked);
+  }
+
+  String? _formatKickoff() => _kickoff == null
+      ? null
+      : '${_kickoff!.hour.toString().padLeft(2, '0')}:'
+          '${_kickoff!.minute.toString().padLeft(2, '0')}';
+
+  bool _validate() {
+    final url = _highlightUrl.text.trim();
+    setState(() {
+      _errors.clear();
+      if (_season == null) _errors['season'] = 'シーズンを選択してください';
+      if (_myClub == null) {
+        _errors['myClub'] = 'My Clubを選択してください';
+      } else if (_myClub == _other && _myClubOther.text.trim().isEmpty) {
+        _errors['myClubOther'] = 'チーム名を入力してください';
+      }
+      if (_opponent == null) {
+        _errors['opponent'] = '対戦相手を選択してください';
+      } else if (_opponent == _other && _opponentOther.text.trim().isEmpty) {
+        _errors['opponentOther'] = 'チーム名を入力してください';
+      }
+      if (_myScore.text.isEmpty != _opponentScore.text.isEmpty) {
+        _errors['score'] = 'スコアは両方入力するか、両方空にしてください';
+      }
+      if (_scorers.any(
+        (r) => r.name.text.trim().isEmpty && r.minute.text.isNotEmpty,
+      )) {
+        _errors['scorers'] = '得点者の名前を入力してください';
+      }
+      if (url.isNotEmpty && !MatchHighlight(url: url).isValidYouTubeUrl()) {
+        _errors['highlight'] = '有効なYouTubeリンクを入力してください';
+      }
+    });
+    return _errors.isEmpty;
+  }
+
+  /// 編集中の試合が、他の画面で削除されていないか
+  bool get _originalExists {
+    final season = _originalSeason!;
+    return season.isInBox && season.matches.contains(_original);
+  }
+
+  void _showGone(ScaffoldMessengerState messenger) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('この試合は削除されたため保存できません')),
+      );
+  }
+
+  Future<void> _save() async {
+    if (_done) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (!_validate()) {
+      // 下部の保存ボタンを長く覆わないように短くする
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('入力内容を確認してください'),
+            duration: Duration(seconds: 2),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('削除'),
+        );
+      return;
+    }
+    final store = SeasonStore.of(context);
+    final router = GoRouter.of(context);
+    final season = _season!;
+    // 削除されたシーズンや試合を、保存で復活させない
+    if ((widget.isEdit && !_originalExists) ||
+        (!season.isInBox && !_newSeasons.contains(season))) {
+      _showGone(messenger);
+      return;
+    }
+
+    final url = _highlightUrl.text.trim();
+    final stadium = _stadium.text.trim();
+    final score = _myScore.text.isEmpty
+        ? ''
+        : '${_myScore.text}-${_opponentScore.text}';
+    final match = MatchResult(
+      matchDate: _date,
+      myClub: _myClub == _other ? _myClubOther.text.trim() : _myClub!,
+      opponent: _opponent == _other ? _opponentOther.text.trim() : _opponent!,
+      score: score,
+      outcomeIndex: _outcome.index,
+      viewingTypeIndex: _viewing.index,
+      goalScorers: [
+        for (final row in _scorers)
+          if (row.name.text.trim().isNotEmpty)
+            GoalScorer(
+              name: row.name.text.trim().replaceAll('　', ' '),
+              team: _teamOf(row),
+              minuteScored: int.tryParse(row.minute.text),
+            ),
+      ],
+      memo: _memo.text.trim(),
+      // タイトルの入力欄は無いので、登録済みのタイトルは引き継ぐ
+      highlight: url.isEmpty
+          ? null
+          : MatchHighlight(
+              url: url,
+              title: _original?.highlight?.title ?? 'ハイライト',
+            ),
+      kickoffTime: _formatKickoff(),
+      homeAwayIndex: _homeAway?.index,
+      stadium: stadium.isEmpty ? null : stadium,
+    );
+
+    _done = true;
+    if (!season.isInBox) await store.service.addSeason(season);
+
+    var movedTo = false;
+    final original = _original;
+    if (original == null) {
+      season.matches.add(match);
+      await season.save();
+    } else {
+      // 表示中の詳細画面が同じ試合を追えるように、本体を書き換える
+      original
+        ..matchDate = match.matchDate
+        ..myClub = match.myClub
+        ..opponent = match.opponent
+        ..score = match.score
+        ..outcomeIndex = match.outcomeIndex
+        ..viewingTypeIndex = match.viewingTypeIndex
+        ..goalScorers = match.goalScorers
+        ..memo = match.memo
+        ..highlight = match.highlight
+        ..kickoffTime = match.kickoffTime
+        ..homeAwayIndex = match.homeAwayIndex
+        ..stadium = match.stadium;
+      final from = _originalSeason!;
+      if (from.key == season.key) {
+        await season.save();
+      } else {
+        from.matches.remove(original);
+        await from.save();
+        season.matches.add(original);
+        await season.save();
+        movedTo = true;
+      }
+    }
+
+    messenger.showSnackBar(const SnackBar(content: Text('試合を保存しました')));
+    if (movedTo) {
+      // 移動先の位置で詳細を開き直す
+      router.go(
+        '${widget.listPath}/matches/${season.key}/${season.matches.length - 1}',
+      );
+    } else {
+      router.pop();
+    }
+  }
+
+  Future<void> _delete() async {
+    if (_done) return;
+    final season = _originalSeason!;
+    final original = _original!;
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final confirmed = await confirmDialog(
+      context,
+      title: '試合を削除',
+      message: '「${original.myClub} vs ${original.opponent}」'
+          '（${formatDate(original.matchDate)}）の試合記録を削除します。'
+          'この操作は取り消せません。',
+      confirmLabel: '削除',
+      danger: true,
+    );
+    if (!confirmed) return;
+    if (!_originalExists) {
+      _showGone(messenger);
+      return;
+    }
+    _done = true;
+    season.matches.remove(original);
+    await season.save();
+    messenger.showSnackBar(const SnackBar(content: Text('試合記録を削除しました')));
+    router.go(widget.listPath.isEmpty ? '/' : widget.listPath);
+  }
+
+  // ------------------------------------------------------------ 画面
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.isEdit && _original == null) {
+      return const NotFoundScreen('試合が見つかりません');
+    }
+    final settings = AppSettings.of(context);
+
+    // 設定で外したチームでも、登録済みの値は選択肢に残す
+    final myClubs = [
+      ...settings.myClubs,
+      if (_myClub != null && !settings.myClubs.contains(_myClub)) _myClub!,
+    ];
+    final opponents = <String>{
+      for (final team in allTeamInfoList)
+        if (settings.selectedLeagues
+            .contains(settings.divisionOf(team).toLowerCase()))
+          team.name,
+      ?_opponent,
+      _other,
+    }.toList()
+      ..sort();
+
+    return AppPage(
+      kicker: widget.isEdit ? 'EDIT MATCH' : 'NEW MATCH',
+      title: widget.isEdit ? '試合を編集' : '試合を追加',
+      showBack: true,
+      maxWidth: 640,
+      trailing: widget.isEdit
+          ? SmallButton('削除', color: AppColors.danger, onPressed: _delete)
+          : null,
+      bottomBar: PillButton(
+        widget.isEdit ? '更新する' : '登録する',
+        onPressed: _save,
+      ),
+      children: [
+        FieldBlock(
+          label: 'シーズン',
+          child: AppDropdown<Season>(
+            value: _season,
+            error: _errors['season'],
+            hint: 'シーズンを選択',
+            options: [for (final s in _seasonOptions) (s, s.name)],
+            onChanged: (value) => setState(() => _season = value),
+          ),
+        ),
+        const SectionLabel('試合情報'),
+        _pair(
+          FieldBlock(
+            label: '試合日',
+            child: _TapField(
+              text: DateFormat('yyyy/MM/dd').format(_date),
+              onTap: _pickDate,
+            ),
+          ),
+          FieldBlock(
+            label: 'キックオフ時刻（任意）',
+            child: _TapField(
+              text: _formatKickoff() ?? '',
+              hint: '未設定',
+              onTap: _pickKickoff,
+              onClear: _kickoff == null
+                  ? null
+                  : () => setState(() => _kickoff = null),
+            ),
+          ),
+        ),
+        _pair(
+          FieldBlock(
+            label: 'HOME/AWAY（任意）',
+            child: AppDropdown<HomeAway?>(
+              value: _homeAway,
+              options: const [
+                (null, '未選択'),
+                (HomeAway.home, 'HOME'),
+                (HomeAway.away, 'AWAY'),
+              ],
+              onChanged: (value) => setState(() => _homeAway = value),
+            ),
+          ),
+          FieldBlock(
+            label: 'スタジアム（任意）',
+            child: AppTextField(controller: _stadium, hint: 'スタジアム名'),
+          ),
+        ),
+        FieldBlock(
+          label: 'My Club',
+          helper: '設定画面でMy Clubを選択できます',
+          child: AppDropdown<String>(
+            value: _myClub,
+            error: _errors['myClub'],
+            hint: 'My Clubを選択',
+            options: [for (final c in myClubs) (c, c)],
+            onChanged: (value) => setState(() => _myClub = value),
+          ),
+        ),
+        if (_myClub == _other)
+          FieldBlock(
+            label: 'My Club名を入力',
+            child: AppTextField(
+              controller: _myClubOther,
+              hint: '例: パリ・サンジェルマンFC、フランス',
+              error: _errors['myClubOther'],
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        FieldBlock(
+          label: '対戦相手',
+          helper: '設定画面で対戦相手の候補を絞り込めます',
+          child: AppDropdown<String>(
+            value: _opponent,
+            error: _errors['opponent'],
+            hint: '対戦相手を選択',
+            options: [for (final t in opponents) (t, t)],
+            onChanged: (value) => setState(() => _opponent = value),
+          ),
+        ),
+        if (_opponent == _other)
+          FieldBlock(
+            label: '対戦相手名を入力',
+            child: AppTextField(
+              controller: _opponentOther,
+              hint: '例: パリ・サンジェルマンFC、フランス',
+              error: _errors['opponentOther'],
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        const SectionLabel('結果'),
+        _pair(
+          FieldBlock(label: 'My Clubスコア', child: _scoreField(_myScore)),
+          FieldBlock(label: '対戦相手スコア', child: _scoreField(_opponentScore)),
+        ),
+        if (_errors['score'] != null) _error(_errors['score']!),
+        FieldBlock(
+          label: '勝敗',
+          child: ChipWrap(
+            children: [
+              for (final (outcome, label) in const [
+                (MatchOutcome.win, '勝ち'),
+                (MatchOutcome.lose, '負け'),
+                (MatchOutcome.draw, '引き分け'),
+                (MatchOutcome.watch, '観戦'),
+                (MatchOutcome.tbd, '未定'),
+              ])
+                SelectChip(
+                  label,
+                  selected: _outcome == outcome,
+                  onTap: () => setState(() => _outcome = outcome),
+                ),
+            ],
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 4),
+          child: MetaText('得点者'),
+        ),
+        for (var i = 0; i < _scorers.length; i++) _scorerRow(i),
+        if (_errors['scorers'] != null) _error(_errors['scorers']!),
+        PillButton(
+          '＋ 得点者を追加',
+          style: PillStyle.ghost,
+          onPressed: () => setState(() => _scorers.add(_ScorerRow())),
+        ),
+        const SizedBox(height: 11),
+        const SectionLabel('記録'),
+        FieldBlock(
+          label: '観戦タイプ',
+          child: AppDropdown<ViewingType>(
+            value: _viewing,
+            options: [
+              for (final t in ViewingType.values) (t, viewingTypeLabel(t)),
+            ],
+            onChanged: (value) =>
+                setState(() => _viewing = value ?? _viewing),
+          ),
+        ),
+        FieldBlock(
+          label: 'メモ（任意）',
+          child: AppTextField(
+            controller: _memo,
+            hint: 'その日の出来事や感想',
+            maxLines: 3,
+          ),
+        ),
+        FieldBlock(
+          label: 'ハイライトURL（任意）',
+          child: AppTextField(
+            controller: _highlightUrl,
+            hint: 'https://youtu.be/…',
+            error: _errors['highlight'],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pair(Widget left, Widget right) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: left),
+          const SizedBox(width: 9),
+          Expanded(child: right),
+        ],
+      );
+
+  Widget _scoreField(TextEditingController controller) => AppTextField(
+        controller: controller,
+        digitsOnly: true,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+      );
+
+  Widget _error(String message) => Padding(
+        padding: const EdgeInsets.only(bottom: 9),
+        child: Text(
+          message,
+          style: const TextStyle(fontSize: 12, color: AppColors.danger),
+        ),
+      );
+
+  Widget _scorerRow(int i) {
+    final row = _scorers[i];
+    return Padding(
+      key: ObjectKey(row),
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Row(
+        children: [
+          Expanded(child: AppTextField(controller: row.name, hint: '選手名')),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 58,
+            child: AppTextField(
+              controller: row.minute,
+              hint: '分',
+              digitsOnly: true,
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 82,
+            child: Tooltip(
+              message: 'タップでチームを切り替え',
+              child: SmallButton(
+                teamShortName(_teamOf(row)),
+                onPressed: () => setState(() {
+                  row.side = row.side == _Side.mine ? _Side.theirs : _Side.mine;
+                }),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: '得点者を削除',
+            icon: const Icon(Icons.close, size: 18),
+            visualDensity: VisualDensity.compact,
+            onPressed: () {
+              setState(() => _scorers.remove(row));
+              WidgetsBinding.instance.addPostFrameCallback((_) => row.dispose());
+            },
           ),
         ],
       ),
     );
-
-    if (confirmed == true) {
-      try {
-        // シーズンから試合を削除
-        widget.season.removeMatch(widget.match!);
-
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('試合記録を削除しました')),
-        );
-        Navigator.of(context).pop(true); // 削除成功を通知
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('削除に失敗しました: $e')),
-          );
-        }
-      }
-    }
   }
+}
+
+/// タップして日付・時刻を選ぶ欄
+class _TapField extends StatelessWidget {
+  final String text;
+  final String? hint;
+  final VoidCallback onTap;
+  final VoidCallback? onClear;
+
+  const _TapField({
+    required this.text,
+    required this.onTap,
+    this.hint,
+    this.onClear,
+  });
 
   @override
-  Widget build(BuildContext context) {
-    final settings = AppSettings.of(context);
-    final availableOpponents = _getAvailableOpponents(settings);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEditMode ? '試合を編集' : '予定を登録'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        actions: _isEditMode
-            ? [
-                IconButton(
-                  icon: const Icon(Icons.delete),
-                  tooltip: '削除',
-                  onPressed: _deleteMatch,
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: InputDecorator(
+          decoration: appInputDecoration(),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  text.isEmpty ? (hint ?? '') : text,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: text.isEmpty ? AppColors.textHint : Colors.white,
+                  ),
                 ),
-              ]
-            : null,
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16.0),
-          children: [
-            // シーズン選択
-            DropdownButtonFormField<Season>(
-              initialValue: _selectedSeason,
-              decoration: const InputDecoration(
-                labelText: 'シーズン',
-                border: OutlineInputBorder(),
               ),
-              items: _availableSeasons.map((season) {
-                return DropdownMenuItem(
-                  value: season,
-                  child: Text(season.name),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    _selectedSeason = value;
-                  });
-                }
-              },
-              validator: (value) {
-                if (value == null) {
-                  return 'シーズンを選択してください';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // 試合日（画面半分）＋キックオフ時刻（任意）
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _dateController,
-                    decoration: const InputDecoration(
-                      labelText: '試合日',
-                      border: OutlineInputBorder(),
-                      suffixIcon: Icon(Icons.calendar_today),
-                    ),
-                    readOnly: true,
-                    onTap: _selectDate,
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return '試合日を選択してください';
-                      }
-                      return null;
-                    },
+              if (onClear != null)
+                InkWell(
+                  onTap: onClear,
+                  child: const Tooltip(
+                    message: '時刻をクリア',
+                    child: Icon(Icons.close, size: 16),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _kickoffTimeController,
-                    decoration: InputDecoration(
-                      labelText: 'キックオフ時刻（任意）',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: _selectedKickoffTime != null
-                          ? IconButton(
-                              icon: const Icon(Icons.clear),
-                              tooltip: '時刻をクリア',
-                              onPressed: _clearKickoffTime,
-                            )
-                          : const Icon(Icons.access_time),
-                    ),
-                    readOnly: true,
-                    onTap: _selectKickoffTime,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // HOME or AWAY（画面半分）＋スタジアム（画面半分）。いずれも任意
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<HomeAway?>(
-                    initialValue: _selectedHomeAway,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'HOME/AWAY（任意）',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem<HomeAway?>(
-                        value: null,
-                        child: Text('未選択'),
-                      ),
-                      DropdownMenuItem<HomeAway?>(
-                        value: HomeAway.home,
-                        child: Text('HOME'),
-                      ),
-                      DropdownMenuItem<HomeAway?>(
-                        value: HomeAway.away,
-                        child: Text('AWAY'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedHomeAway = value;
-                      });
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _stadiumController,
-                    decoration: const InputDecoration(
-                      labelText: 'スタジアム（任意）',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // My Club
-            DropdownButtonFormField<String>(
-              value: _selectedMyClub,
-              decoration: const InputDecoration(
-                labelText: 'My Club',
-                border: OutlineInputBorder(),
-                helperText: '設定画面でMy Clubを選択できます',
-              ),
-              items: _availableMyClubs.isEmpty
-                  ? [
-                      const DropdownMenuItem(
-                        value: null,
-                        child: Text('My Clubが設定されていません'),
-                      ),
-                    ]
-                  : _availableMyClubs.map((team) {
-                      return DropdownMenuItem(
-                        value: team,
-                        child: Text(team),
-                      );
-                    }).toList(),
-              onChanged: _availableMyClubs.isEmpty
-                  ? null
-                  : (value) {
-                      setState(() {
-                        _selectedMyClub = value;
-                        if (value != 'その他') {
-                          _myClubOtherController.clear();
-                        }
-                      });
-                    },
-              validator: (value) {
-                if (_availableMyClubs.isEmpty) {
-                  return '設定画面でMy Clubを選択してください';
-                }
-                if (value == null || value.isEmpty) {
-                  return 'My Clubを選択してください';
-                }
-                return null;
-              },
-            ),
-            if (_isMyClubOther) ...[
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _myClubOtherController,
-                decoration: const InputDecoration(
-                  labelText: 'My Club名を入力',
-                  border: OutlineInputBorder(),
-                  hintText: '例: パリ・サンジェルマンFC、フランス',
-                ),
-                validator: (value) {
-                  if (_isMyClubOther && (value == null || value.trim().isEmpty)) {
-                    return 'チーム名を入力してください';
-                  }
-                  return null;
-                },
-              ),
             ],
-            const SizedBox(height: 16),
-
-            // 対戦相手
-            DropdownButtonFormField<String>(
-              initialValue: _selectedOpponent,
-              decoration: const InputDecoration(
-                labelText: '対戦相手',
-                border: OutlineInputBorder(),
-                helperText: '設定画面でリーグを絞り込めます',
-              ),
-              items: availableOpponents.map((team) {
-                return DropdownMenuItem(
-                  value: team,
-                  child: Text(team),
-                );
-              }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  _selectedOpponent = value;
-                  if (value != 'その他') {
-                    _opponentOtherController.clear();
-                  }
-                });
-              },
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return '対戦相手を選択してください';
-                }
-                return null;
-              },
-            ),
-            if (_isOpponentOther) ...[
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _opponentOtherController,
-                decoration: const InputDecoration(
-                  labelText: '対戦相手名を入力',
-                  border: OutlineInputBorder(),
-                  hintText: '例: パリ・サンジェルマンFC、フランス',
-                ),
-                autofocus: true,
-                validator: (value) {
-                  if (_isOpponentOther && (value == null || value.trim().isEmpty)) {
-                    return 'チーム名を入力してください';
-                  }
-                  return null;
-                },
-              ),
-            ],
-            const SizedBox(height: 16),
-
-            // スコア
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _myClubScoreController,
-                    decoration: const InputDecoration(
-                      labelText: 'My Clubスコア',
-                      border: OutlineInputBorder(),
-                      hintText: '0',
-                    ),
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8.0),
-                  child: Text(
-                    '-',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                Expanded(
-                  child: TextFormField(
-                    controller: _opponentScoreController,
-                    decoration: const InputDecoration(
-                      labelText: '対戦相手スコア',
-                      border: OutlineInputBorder(),
-                      hintText: '0',
-                    ),
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // 勝敗
-            DropdownButtonFormField<MatchOutcome>(
-              initialValue: _selectedOutcome,
-              decoration: const InputDecoration(
-                labelText: '勝敗',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                MatchOutcome.watch,
-                MatchOutcome.win,
-                MatchOutcome.draw,
-                MatchOutcome.lose,
-                MatchOutcome.tbd,
-              ].map((outcome) {
-                return DropdownMenuItem(
-                  value: outcome,
-                  child: Text(_getOutcomeLabel(outcome)),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    _selectedOutcome = value;
-                  });
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // 観戦タイプ
-            DropdownButtonFormField<ViewingType>(
-              initialValue: _selectedViewingType,
-              decoration: const InputDecoration(
-                labelText: '観戦タイプ',
-                border: OutlineInputBorder(),
-              ),
-              items: ViewingType.values.map((viewingType) {
-                return DropdownMenuItem(
-                  value: viewingType,
-                  child: Text(_getViewingTypeLabel(viewingType)),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    _selectedViewingType = value;
-                  });
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // 得点者
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '得点者',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (_goalScorers.isEmpty)
-                      const Text(
-                        '得点者が登録されていません',
-                        style: TextStyle(color: Colors.grey),
-                      )
-                    else
-                      ..._goalScorers.asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final scorer = entry.value;
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.sports_soccer, size: 20),
-                          title: Text(scorer.toDisplayString()),
-                          subtitle: Text(scorer.team),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete, size: 20),
-                            onPressed: () => _removeGoalScorer(index),
-                          ),
-                        );
-                      }),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => _showAddGoalScorerDialog(availableOpponents),
-                      icon: const Icon(Icons.add),
-                      label: const Text('得点者を追加'),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 40),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // メモ
-            TextFormField(
-              controller: _memoController,
-              decoration: const InputDecoration(
-                labelText: 'メモ',
-                border: OutlineInputBorder(),
-                hintText: '試合の感想やメモを入力',
-                alignLabelWithHint: true,
-              ),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 16),
-
-            // ハイライトURL
-            TextFormField(
-              controller: _highlightUrlController,
-              decoration: const InputDecoration(
-                labelText: 'ハイライト動画URL（任意）',
-                border: OutlineInputBorder(),
-                hintText: 'https://www.youtube.com/watch?v=xxx',
-                helperText: 'YouTubeのリンクを入力してください',
-              ),
-              validator: (value) {
-                if (value != null && value.isNotEmpty) {
-                  final highlight = MatchHighlight(url: value.trim());
-                  if (!highlight.isValidYouTubeUrl()) {
-                    return '有効なYouTubeリンクを入力してください';
-                  }
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // ハイライトタイトル
-            TextFormField(
-              controller: _highlightTitleController,
-              decoration: const InputDecoration(
-                labelText: 'ハイライトのタイトル（任意）',
-                border: OutlineInputBorder(),
-                hintText: 'ハイライト',
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // 保存・キャンセルボタン
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _isLoading ? null : _cancel,
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text('キャンセル'),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _save,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('保存'),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
-      ),
-    );
-  }
+      );
 }

@@ -53,12 +53,11 @@ dependencies:
 
   # Web API（エクスポート機能用）
   web: ^1.1.0
+  go_router: ^17.5.0
 
   # カレンダー表示
-  table_calendar: ^3.1.2
 
   # YouTube動画埋め込み再生
-  youtube_player_flutter: ^8.1.2
 
 dev_dependencies:
   flutter_test:

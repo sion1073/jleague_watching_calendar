@@ -14,12 +14,18 @@ class AppSettings extends ChangeNotifier {
   bool _matchSortAscending = false;
   List<String> _selectedLeagues = ['j1', 'j2', 'j3'];
   Map<String, String> _teamDivisionOverrides = {};
+  List<String> _myClubs = List<String>.from(defaultMyClubs);
+  bool _startedEmpty = false;
   bool _isLoaded = false;
 
   bool get includeStreaming => _includeStreaming;
   bool get matchSortAscending => _matchSortAscending;
   List<String> get selectedLeagues => List.unmodifiable(_selectedLeagues);
   bool get isLoaded => _isLoaded;
+  bool get startedEmpty => _startedEmpty;
+
+  /// My Club（並び順がチーム一覧の表示順）
+  List<String> get myClubs => List.unmodifiable(_myClubs);
   Map<String, String> get teamDivisionOverrides =>
       Map.unmodifiable(_teamDivisionOverrides);
 
@@ -27,10 +33,10 @@ class AppSettings extends ChangeNotifier {
   String divisionOf(TeamInfo team) =>
       effectiveDivision(team, _teamDivisionOverrides);
 
-  /// 指定 division に現在所属するチームを、定義順で返す
-  List<TeamInfo> teamsInDivision(String division) => allTeamInfoList
-      .where((t) => divisionOf(t) == division)
-      .toList();
+  /// 指定 division に現在所属するチームを、北から南の順で返す
+  List<TeamInfo> teamsInDivision(String division) =>
+      allTeamInfoList.where((t) => divisionOf(t) == division).toList()
+        ..sort(compareNorthToSouth);
 
   /// SharedPreferences から設定を読み込む（アプリ起動時に一度呼ぶ）
   Future<void> load() async {
@@ -39,8 +45,24 @@ class AppSettings extends ChangeNotifier {
     _selectedLeagues = await _preferencesService.getSelectedLeagues();
     _teamDivisionOverrides =
         await _preferencesService.getTeamDivisionOverrides();
+    _myClubs = await _preferencesService.getMyClubs();
+    _startedEmpty = await _preferencesService.getStartedEmpty();
     _isLoaded = true;
     notifyListeners();
+  }
+
+  /// My Club を変更する（1件以上が必須のため、空の指定は無視する）
+  Future<void> setMyClubs(List<String> clubs) async {
+    if (clubs.isEmpty) return;
+    _myClubs = List<String>.from(clubs);
+    notifyListeners();
+    await _preferencesService.setMyClubs(_myClubs);
+  }
+
+  Future<void> setStartedEmpty(bool value) async {
+    _startedEmpty = value;
+    notifyListeners();
+    await _preferencesService.setStartedEmpty(value);
   }
 
   /// 配信視聴を含める設定を変更
