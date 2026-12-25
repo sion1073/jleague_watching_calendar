@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:hive/hive.dart';
 import '../models/season.dart';
 import '../models/match_result.dart';
@@ -13,9 +15,11 @@ class SeasonService {
   SeasonService._internal();
 
   /// サービスを初期化（アプリ起動時に呼び出す）
-  Future<void> initialize() async {
+  ///
+  /// [bytes] を渡すとメモリ上の Box になる（テスト用）。
+  Future<void> initialize({Uint8List? bytes}) async {
     if (!Hive.isBoxOpen(_boxName)) {
-      _box = await Hive.openBox<Season>(_boxName);
+      _box = await Hive.openBox<Season>(_boxName, bytes: bytes);
     } else {
       _box = Hive.box<Season>(_boxName);
     }
@@ -86,20 +90,6 @@ class SeasonService {
       'exportDate': DateTime.now().toIso8601String(),
       'seasons': seasons.map((s) => s.toJson()).toList(),
     };
-  }
-
-  /// JSON形式からデータをインポート
-  Future<void> importData(Map<String, dynamic> data) async {
-    final seasonsData = data['seasons'] as List<dynamic>;
-    for (final seasonData in seasonsData) {
-      final season = Season.fromJson(seasonData as Map<String, dynamic>);
-      await box.add(season);
-    }
-  }
-
-  /// 全データを削除（初期化）
-  Future<void> clearAllData() async {
-    await box.clear();
   }
 
   /// サービスを閉じる

@@ -9,6 +9,18 @@ class PreferencesService {
   static const String _keyMatchSortAscending = 'match_sort_ascending';
   static const String _keySelectedLeagues = 'selected_leagues';
   static const String _keyTeamDivisionOverrides = 'team_division_overrides';
+  static const String _keyStartedEmpty = 'started_empty';
+
+  /// 歓迎画面で「空の状態で始める」を選んだかどうか
+  Future<bool> getStartedEmpty() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyStartedEmpty) ?? false;
+  }
+
+  Future<void> setStartedEmpty(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyStartedEmpty, value);
+  }
 
   /// 配信視聴を含めるかどうか
   Future<bool> getIncludeStreaming() async {
